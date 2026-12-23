@@ -1,0 +1,4361 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数直線プリント 自動生成スタジオ（小学校算数・A4印刷対応）</title>
+  <style>
+    /* =====================================================================
+       1. デザイントークン・基本リセット（外部依存ゼロ・システムUDフォント優先）
+       ===================================================================== */
+    :root {
+      --font-print: "UD デジタル 教科書体 N-R", "UD デジタル 教科書体 NP-R", "UD Digi Kyokasho N-R",
+                    "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+                    "Yu Gothic", "Meiryo", sans-serif;
+      --font-ui: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans",
+                 "Yu Gothic UI", "Yu Gothic", "Meiryo", sans-serif;
+
+      /* デフォルトUIテーマ：教育系ブルー */
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --accent-text: #1e3a8a;
+
+      /* プリント用紙アクセント（テーマ切替で動的更新） */
+      --sheet-accent: #1d4ed8;
+      --sheet-accent-bg: #eff6ff;
+      --sheet-accent-border: #93c5fd;
+      --sheet-paper-bg: #ffffff;
+      --sheet-ink: #111827;
+      --sheet-muted: #4b5563;
+      --sheet-answer: #dc2626;
+
+      /* UIニュートラルカラー */
+      --ui-bg: #f1f5f9;
+      --ui-surface: #ffffff;
+      --ui-border: #cbd5e1;
+      --ui-border-soft: #e2e8f0;
+      --ui-text: #0f172a;
+      --ui-text-sub: #475569;
+      --ui-text-muted: #64748b;
+      --topbar-h: 52px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.06);
+      --shadow-paper: 0 12px 32px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.1);
+    }
+
+    /* テーマ別プリント配色 */
+    body[data-theme="blue"] {
+      --sheet-accent: #1d4ed8;
+      --sheet-accent-bg: #eff6ff;
+      --sheet-accent-border: #93c5fd;
+      --sheet-paper-bg: #ffffff;
+    }
+    body[data-theme="navy"] {
+      --sheet-accent: #1e3a5f;
+      --sheet-accent-bg: #f8f5ec;
+      --sheet-accent-border: #b8c2d0;
+      --sheet-paper-bg: #fffdf8;
+    }
+    body[data-theme="green"] {
+      --sheet-accent: #047857;
+      --sheet-accent-bg: #ecfdf5;
+      --sheet-accent-border: #6ee7b7;
+      --sheet-paper-bg: #ffffff;
+    }
+    body[data-theme="mono"] {
+      --sheet-accent: #1f2937;
+      --sheet-accent-bg: #f3f4f6;
+      --sheet-accent-border: #6b7280;
+      --sheet-paper-bg: #ffffff;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      font-family: var(--font-ui);
+      background-color: var(--ui-bg);
+      color: var(--ui-text);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    /* ユーティリティ：SVGアイコン */
+    .ico {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    .ico-sm { width: 14px; height: 14px; }
+    .ico-lg { width: 18px; height: 18px; }
+
+    /* =====================================================================
+       2. 全体シェル・常時表示トップタブバー
+       ===================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    .app-topbar {
+      height: var(--topbar-h);
+      flex-shrink: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+      z-index: 50;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+
+    /* 2タブナビゲーション */
+    .tab-group {
+      display: flex;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 18px;
+      border-radius: 7px;
+      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .tab-btn.active {
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .topbar-pill {
+      font-size: 11px;
+      font-weight: 600;
+      color: #bfdbfe;
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid rgba(147, 197, 253, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* タブ切替制御 */
+    .view-panel {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+    }
+    body[data-tab="settings"] #settingsView {
+      display: flex;
+    }
+    body[data-tab="preview"] #previewView {
+      display: flex;
+    }
+
+    /* =====================================================================
+       3. タブ1：作成設定（横広・ノンスクロール・自動スケーリング設計）
+       ===================================================================== */
+    #settingsView {
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(59, 130, 246, 0.09), transparent 40%),
+        radial-gradient(circle at 88% 82%, rgba(14, 165, 233, 0.08), transparent 42%),
+        var(--ui-bg);
+      padding: 10px;
+    }
+
+    /* 論理ベースサイズ 1280×690 を JS scale() で画面中央に最適フィット */
+    .settings-stage {
+      width: 1280px;
+      height: 690px;
+      flex-shrink: 0;
+      transform-origin: center center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 16px;
+      will-change: transform;
+    }
+
+    .stage-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 44px;
+      padding: 0 4px;
+      flex-shrink: 0;
+    }
+
+    .stage-heading {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .stage-heading h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--ui-text);
+      letter-spacing: -0.01em;
+    }
+
+    .stage-heading p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--ui-text-sub);
+    }
+
+    .stage-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .save-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: #047857;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    /* 4列ダッシュボードグリッド */
+    .dashboard-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.02fr 1.06fr 1.04fr 0.94fr;
+      gap: 14px;
+    }
+
+    .config-card {
+      background: var(--ui-surface);
+      border: 1px solid var(--ui-border-soft);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      padding: 14px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ui-text);
+      padding-bottom: 8px;
+      border-bottom: 1.5px solid var(--ui-border-soft);
+      flex-shrink: 0;
+    }
+
+    .card-title-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 21px;
+      height: 21px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+
+    .field-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ui-text-sub);
+    }
+
+    .field-hint {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--ui-text-muted);
+    }
+
+    /* 枚数ステッパー＆スライダー */
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stepper-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1.5px solid var(--ui-border);
+      background: #f8fafc;
+      color: var(--ui-text);
+      font-size: 18px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.14s ease;
+    }
+
+    .stepper-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .stepper-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #f8fafc;
+      border: 1.5px solid var(--ui-border);
+      border-radius: 8px;
+      padding: 0 10px;
+      height: 34px;
+    }
+
+    .stepper-input {
+      width: 44px;
+      border: none;
+      background: transparent;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent);
+      outline: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stepper-unit {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ui-text-sub);
+    }
+
+    .range-slider {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    /* プリセットカード選択 */
+    .preset-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .preset-grid-compact {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+    }
+
+    .preset-btn {
+      text-align: left;
+      width: 100%;
+      border: 1.5px solid var(--ui-border-soft);
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--accent-border);
+      background: #f0f7ff;
+    }
+
+    .preset-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.12);
+    }
+
+    .preset-main {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .preset-name {
+      font-size: 11.8px;
+      font-weight: 800;
+      color: var(--ui-text);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .preset-btn.active .preset-name {
+      color: var(--accent-text);
+    }
+
+    .preset-desc {
+      font-size: 10px;
+      color: var(--ui-text-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .preset-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .preset-btn.active .preset-badge {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .preset-btn-full {
+      margin-top: 1px;
+      padding: 6px 10px;
+    }
+
+    /* 数の範囲 詳細指定パネル */
+    .range-detail-box {
+      background: #f8fafc;
+      border: 1.5px solid var(--ui-border-soft);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .range-detail-box.is-custom {
+      background: #f0f7ff;
+      border-color: var(--accent-border);
+    }
+
+    .range-inputs-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .range-num-input {
+      flex: 1;
+      min-width: 0;
+      border: 1.5px solid var(--ui-border);
+      background: #ffffff;
+      border-radius: 7px;
+      padding: 5px 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ui-text);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    .range-num-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.12);
+    }
+
+    .range-tilde {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ui-text-sub);
+      flex-shrink: 0;
+    }
+
+    .quick-chips {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .quick-chip {
+      border: 1px solid var(--ui-border);
+      background: #ffffff;
+      color: var(--ui-text-sub);
+      border-radius: 6px;
+      padding: 4px 2px;
+      font-size: 10.2px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+      transition: all 0.12s ease;
+    }
+
+    .quick-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .quick-chip.active {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .range-status-msg {
+      font-size: 10.2px;
+      line-height: 1.3;
+      color: var(--ui-text-muted);
+    }
+
+    .config-card--dense {
+      gap: 6px;
+      padding: 12px 14px;
+    }
+
+    .config-card--dense .field-block {
+      gap: 3px;
+    }
+
+    .config-card--dense .seg-btn {
+      padding: 4.5px 5px;
+      font-size: 11px;
+    }
+
+    .config-card--dense .seg-col .seg-btn {
+      padding: 4.5px 10px;
+    }
+
+    .config-card--dense .toggle-row {
+      padding: 4.5px 9px;
+    }
+
+    .seg-btn.is-dimmed {
+      opacity: 0.45;
+    }
+
+    /* セグメントボタン */
+    .seg-group {
+      display: grid;
+      gap: 5px;
+    }
+    .seg-2 { grid-template-columns: repeat(2, 1fr); }
+    .seg-3 { grid-template-columns: repeat(3, 1fr); }
+    .seg-4 { grid-template-columns: repeat(4, 1fr); }
+
+    .seg-btn {
+      border: 1.5px solid var(--ui-border-soft);
+      background: #f8fafc;
+      color: var(--ui-text-sub);
+      border-radius: 8px;
+      padding: 7px 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      text-align: center;
+      transition: all 0.14s ease;
+    }
+
+    .seg-btn:hover {
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+
+    .seg-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      box-shadow: inset 0 0 0 1px rgba(29, 78, 216, 0.15);
+    }
+
+    .seg-btn-sub {
+      display: block;
+      font-size: 9.8px;
+      font-weight: 500;
+      color: var(--ui-text-muted);
+      margin-top: 2px;
+    }
+
+    .seg-btn.active .seg-btn-sub {
+      color: #2563eb;
+    }
+
+    /* セグメント縦並び（出題構成） */
+    .seg-col {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .seg-col .seg-btn {
+      text-align: left;
+      padding: 7px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* トグルスイッチ行 */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--ui-border-soft);
+      border-radius: 9px;
+      padding: 7px 11px;
+      cursor: pointer;
+      transition: border-color 0.14s ease;
+      user-select: none;
+    }
+
+    .toggle-row:hover {
+      border-color: var(--accent-border);
+    }
+
+    .toggle-text {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .toggle-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ui-text);
+    }
+
+    .toggle-sub {
+      font-size: 10.2px;
+      color: var(--ui-text-muted);
+    }
+
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .switch-slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #cbd5e1;
+      transition: background 0.18s ease;
+    }
+
+    .switch-slider::before {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      transition: transform 0.18s ease;
+    }
+
+    .switch input:checked + .switch-slider {
+      background: var(--accent);
+    }
+
+    .switch input:checked + .switch-slider::before {
+      transform: translateX(16px);
+    }
+
+    /* テキスト入力 */
+    .text-input {
+      width: 100%;
+      border: 1.5px solid var(--ui-border);
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      color: var(--ui-text);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    .two-col-inputs {
+      display: grid;
+      grid-template-columns: 0.85fr 1.15fr;
+      gap: 8px;
+    }
+
+    /* テーマスウォッチ */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .theme-chip {
+      border: 1.5px solid var(--ui-border-soft);
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--ui-text-sub);
+      transition: all 0.14s ease;
+    }
+
+    .theme-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+
+    .swatch-dot {
+      width: 22px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+    }
+
+    .note-banner {
+      font-size: 10.6px;
+      line-height: 1.4;
+      color: #92400e;
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      border-radius: 8px;
+      padding: 6px 9px;
+      display: none;
+    }
+    .note-banner.visible {
+      display: block;
+    }
+
+    /* 第4列：ライブミニプレビュー＆実行カード */
+    .preview-card-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .mini-a4-frame {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      background: #e2e8f0;
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #cbd5e1;
+      overflow: hidden;
+    }
+
+    /* 実際のA4ページをそのまま縮小投影するサムネイル */
+    .mini-a4-box {
+      position: relative;
+      overflow: hidden;
+      background: #ffffff;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
+      border-radius: 2px;
+    }
+
+    .mini-a4-inner {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 210mm;
+      height: 297mm;
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    .summary-strip {
+      width: 100%;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11.2px;
+      color: var(--accent-text);
+    }
+
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .summary-strong {
+      font-weight: 800;
+      font-size: 12.5px;
+    }
+
+    .cta-stack {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    /* 共通ボタン */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 10px 14px;
+      border: 1.5px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(29, 78, 216, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #1d4ed8, #1e40af);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(29, 78, 216, 0.35);
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--ui-text);
+      border-color: var(--ui-border);
+    }
+
+    .btn-secondary:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ui-text-sub);
+      border-color: var(--ui-border);
+      font-size: 12px;
+      padding: 6px 11px;
+      border-radius: 8px;
+    }
+
+    .btn-ghost:hover {
+      background: #ffffff;
+      color: #b91c1c;
+      border-color: #fca5a5;
+    }
+
+    /* =====================================================================
+       4. タブ2：プリントプレビュー（縦スクロール＆フローティングツールバー）
+       ===================================================================== */
+    #previewView {
+      flex-direction: column;
+      background: #cbd5e1;
+      overflow: hidden;
+    }
+
+    .preview-toolbar {
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.96);
+      border-bottom: 1px solid #cbd5e1;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      z-index: 30;
+    }
+
+    .tb-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tb-seg {
+      display: inline-flex;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .tb-seg-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 6px;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .tb-seg-btn:hover {
+      color: #0f172a;
+    }
+
+    .tb-seg-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 1px 4px rgba(29, 78, 216, 0.3);
+    }
+
+    .zoom-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 2px 5px;
+    }
+
+    .zoom-btn {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      border-radius: 6px;
+      color: #334155;
+      font-size: 16px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .zoom-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .zoom-val {
+      min-width: 48px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #0f172a;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .zoom-fit-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .zoom-fit-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .page-count-chip {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #334155;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 5px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .preview-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 24px 16px 48px;
+      background:
+        radial-gradient(#94a3b8 0.8px, transparent 0.8px),
+        #cfd8e3;
+      background-size: 18px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    /* ズーム時のスクロール領域を正確に保つスロット */
+    .page-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .page-meta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 2px;
+    }
+
+    .page-meta-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-tag {
+      font-size: 12px;
+      font-weight: 800;
+      color: #1e293b;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 4px 11px;
+      border-radius: 999px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14);
+    }
+
+    .page-tag-ans {
+      background: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fca5a5;
+    }
+
+    .page-reroll-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid #94a3b8;
+      background: rgba(255, 255, 255, 0.95);
+      color: #0f172a;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 8px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+      transition: all 0.14s ease;
+    }
+
+    .page-reroll-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: #eff6ff;
+    }
+
+    .page-slot {
+      position: relative;
+      overflow: hidden;
+      border-radius: 2px;
+      box-shadow: var(--shadow-paper);
+      background: var(--sheet-paper-bg);
+    }
+
+    /* =====================================================================
+       5. A4プリント用紙デザイン（210mm × 297mm 厳密レイアウト）
+       ===================================================================== */
+    .print-page {
+      width: 210mm;
+      height: 297mm;
+      padding: 11mm 13mm 9mm 13mm;
+      background: var(--sheet-paper-bg);
+      color: var(--sheet-ink);
+      font-family: var(--font-print);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      transform-origin: top left;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ルビの視認性最適化 */
+    .print-page ruby {
+      ruby-position: over;
+      ruby-align: center;
+    }
+    .print-page rt {
+      font-size: 0.46em;
+      font-weight: 400;
+      letter-spacing: 0;
+      color: #374151;
+      line-height: 1.05;
+    }
+
+    /* --- ヘッダー --- */
+    .sheet-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 6mm;
+      padding-bottom: 3.5mm;
+      border-bottom: 0.7mm solid var(--sheet-accent);
+      flex-shrink: 0;
+    }
+
+    .sheet-header-left {
+      display: flex;
+      flex-direction: column;
+      gap: 1.2mm;
+      min-width: 0;
+    }
+
+    .sheet-unit-row {
+      display: flex;
+      align-items: center;
+      gap: 2.5mm;
+    }
+
+    .sheet-unit-badge {
+      display: inline-block;
+      font-size: 10.5pt;
+      font-weight: 700;
+      color: var(--sheet-accent);
+      background: var(--sheet-accent-bg);
+      border: 0.45mm solid var(--sheet-accent-border);
+      border-radius: 1.5mm;
+      padding: 0.6mm 3mm;
+      line-height: 1.3;
+    }
+
+    .sheet-ans-stamp {
+      display: inline-block;
+      font-size: 10pt;
+      font-weight: 800;
+      color: #dc2626;
+      background: #fef2f2;
+      border: 0.55mm solid #dc2626;
+      border-radius: 1.5mm;
+      padding: 0.4mm 2.8mm;
+      letter-spacing: 0.15em;
+    }
+
+    .sheet-main-title {
+      margin: 0;
+      font-size: 18.5pt;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--sheet-ink);
+      letter-spacing: 0.02em;
+    }
+
+    .sheet-header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2mm;
+      flex-shrink: 0;
+    }
+
+    .sheet-date-score {
+      display: flex;
+      align-items: center;
+      gap: 3mm;
+      font-size: 9.8pt;
+      color: var(--sheet-ink);
+    }
+
+    .date-box {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 1mm;
+    }
+
+    .date-blank {
+      display: inline-block;
+      width: 8mm;
+      border-bottom: 0.35mm solid #4b5563;
+    }
+
+    .score-box {
+      display: inline-flex;
+      align-items: center;
+      border: 0.45mm solid #4b5563;
+      border-radius: 1.5mm;
+      padding: 0.6mm 2.5mm;
+      min-width: 24mm;
+      justify-content: space-between;
+      font-size: 9.5pt;
+      background: #fff;
+    }
+
+    .score-slash {
+      font-size: 11pt;
+      font-weight: 700;
+      color: var(--sheet-ink);
+      margin-left: auto;
+    }
+
+    .sheet-name-box {
+      display: flex;
+      align-items: baseline;
+      gap: 2mm;
+      font-size: 11pt;
+      border: 0.4mm solid #6b7280;
+      border-radius: 1.8mm;
+      padding: 1.6mm 3mm;
+      background: #ffffff;
+    }
+
+    .name-slot-sm {
+      display: inline-block;
+      width: 7mm;
+      border-bottom: 0.35mm solid #9ca3af;
+    }
+
+    .name-slot-lg {
+      display: inline-block;
+      width: 38mm;
+      border-bottom: 0.35mm solid #9ca3af;
+    }
+
+    /* --- 本文エリア --- */
+    .sheet-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4.5mm;
+      padding-top: 4.5mm;
+    }
+
+    .print-page.density-tight .sheet-body {
+      gap: 3mm;
+      padding-top: 3.5mm;
+    }
+
+    .daimon-section {
+      display: flex;
+      flex-direction: column;
+      gap: 2.5mm;
+    }
+
+    .daimon-section.p2-section {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .daimon-section.p1-only-section {
+      flex: 1;
+      min-height: 0;
+      justify-content: space-evenly;
+    }
+
+    .daimon-heading {
+      display: flex;
+      align-items: center;
+      gap: 2.5mm;
+      font-size: 12.2pt;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--sheet-ink);
+      flex-shrink: 0;
+    }
+
+    .daimon-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 7.2mm;
+      height: 7.2mm;
+      border: 0.55mm solid var(--sheet-accent);
+      background: var(--sheet-accent-bg);
+      color: var(--sheet-accent);
+      border-radius: 1.6mm;
+      font-size: 11.5pt;
+      font-weight: 800;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+
+    .blank-square-inline {
+      display: inline-block;
+      width: 4.8mm;
+      height: 4.8mm;
+      border: 0.5mm solid var(--sheet-ink);
+      vertical-align: -0.7mm;
+      margin-right: 1mm;
+      background: #fff;
+    }
+
+    /* 大問1カード */
+    .p1-box {
+      border: 0.35mm solid #d1d5db;
+      border-radius: 2.2mm;
+      padding: 2.5mm 3mm 3.5mm 3mm;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 2.5mm;
+    }
+
+    .p1-only-item {
+      border: 0.4mm solid #d1d5db;
+      border-radius: 2.5mm;
+      padding: 4mm 4mm 5.5mm 4mm;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 4mm;
+    }
+
+    .svg-holder {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .svg-holder svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+
+    /* 大問1 小問リスト */
+    .p1-subqs {
+      display: flex;
+      flex-direction: column;
+      gap: 2.8mm;
+      padding: 0 2mm;
+    }
+
+    .print-page.density-tight .p1-subqs {
+      gap: 2mm;
+    }
+
+    .subq-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4mm;
+      font-size: 11.2pt;
+      line-height: 1.5;
+      flex-wrap: nowrap;
+    }
+
+    .subq-text {
+      display: flex;
+      align-items: baseline;
+      gap: 1.5mm;
+    }
+
+    .subq-num {
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* 解答括弧 (      ) */
+    .ans-paren {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      min-width: 44mm;
+      height: 10mm;
+      padding: 0 2mm;
+      position: relative;
+      flex-shrink: 0;
+      border-bottom: 0.35mm dotted #9ca3af;
+    }
+
+    .ans-paren::before {
+      content: "（";
+      font-size: 16pt;
+      color: var(--sheet-ink);
+      line-height: 1;
+      margin-left: -2mm;
+    }
+
+    .ans-paren::after {
+      content: "）";
+      font-size: 16pt;
+      color: var(--sheet-ink);
+      line-height: 1;
+      margin-right: -2mm;
+    }
+
+    .ans-value {
+      flex: 1;
+      text-align: center;
+      font-size: 12.2pt;
+      font-weight: 700;
+      color: var(--sheet-answer);
+      white-space: nowrap;
+      padding: 0 1mm;
+    }
+
+    .ans-value.ans-sm {
+      font-size: 10.5pt;
+    }
+
+    .p1-grid-answers {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 2.8mm 10mm;
+      padding: 1mm 2mm 0 8mm;
+    }
+
+    .p1-grid-item {
+      display: flex;
+      align-items: center;
+      gap: 3mm;
+    }
+
+    .kana-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 7mm;
+      height: 7mm;
+      border-radius: 50%;
+      border: 0.45mm solid var(--sheet-ink);
+      font-size: 10.8pt;
+      font-weight: 700;
+      flex-shrink: 0;
+      background: #fff;
+    }
+
+    .p1-grid-item .ans-paren {
+      flex: 1;
+      min-width: 0;
+      height: 9.5mm;
+    }
+
+    /* 大問2 反復リスト */
+    .p2-list {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      gap: 2mm;
+    }
+
+    .p2-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 2mm;
+      flex: 1;
+      min-height: 0;
+      max-height: 44mm;
+      border-bottom: 0.25mm dashed #e5e7eb;
+      padding: 1.5mm 0;
+    }
+
+    .p2-item:last-child {
+      border-bottom: none;
+    }
+
+    .p2-item-num {
+      font-size: 11pt;
+      font-weight: 700;
+      width: 7.5mm;
+      flex-shrink: 0;
+      padding-top: 2mm;
+      color: var(--sheet-ink);
+    }
+
+    .p2-item-svg {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .p2-item-svg svg {
+      width: 100%;
+      max-height: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* --- フッター --- */
+    .sheet-footer {
+      margin-top: auto;
+      padding-top: 2mm;
+      border-top: 0.3mm solid #d1d5db;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 8.8pt;
+      color: var(--sheet-muted);
+      min-height: 6.5mm;
+      flex-shrink: 0;
+    }
+
+    .sheet-footer-right {
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+
+    /* =====================================================================
+       6. トースト通知・カスタムモーダル（alert/confirm 不使用）
+       ===================================================================== */
+    .toast-container {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 200;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 10px 15px;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #34d399;
+      flex-shrink: 0;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+      padding: 16px;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #ffffff;
+      border-radius: 14px;
+      max-width: 390px;
+      width: 100%;
+      padding: 20px 22px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ui-text);
+    }
+
+    .modal-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--ui-text-sub);
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    /* =====================================================================
+       7. 極小スマホ画面の崩れ防止フォールバック
+       ===================================================================== */
+    body.mobile-fallback[data-tab="settings"] #settingsView {
+      align-items: flex-start;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px;
+    }
+
+    body.mobile-fallback .settings-stage {
+      width: 100% !important;
+      height: auto !important;
+      transform: none !important;
+      padding: 0;
+    }
+
+    body.mobile-fallback .stage-header {
+      flex-direction: column;
+      align-items: flex-start;
+      height: auto;
+      gap: 8px;
+    }
+
+    body.mobile-fallback .dashboard-grid {
+      grid-template-columns: 1fr;
+    }
+
+    body.mobile-fallback .mini-a4-frame {
+      min-height: 220px;
+    }
+
+    @media (max-width: 680px) {
+      .brand-sub, .topbar-pill { display: none; }
+      .tab-btn { padding: 6px 11px; font-size: 12px; }
+      .brand-title { font-size: 13.5px; }
+      .preview-toolbar { padding: 8px 10px; }
+    }
+
+    /* =====================================================================
+       8. A4等倍印刷最適化（@media print：画面ズームと完全分離）
+       ===================================================================== */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        width: 210mm !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .app-topbar,
+      #settingsView,
+      .preview-toolbar,
+      .page-meta-bar,
+      .toast-container,
+      .modal-overlay {
+        display: none !important;
+      }
+
+      .app-shell {
+        display: block !important;
+        width: 210mm !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+
+      #previewView {
+        display: block !important;
+        width: 210mm !important;
+        height: auto !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+
+      .preview-scroll {
+        display: block !important;
+        width: 210mm !important;
+        height: auto !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+      }
+
+      .page-wrapper {
+        display: block !important;
+        width: 210mm !important;
+        height: 297mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        gap: 0 !important;
+        break-after: page;
+        page-break-after: always;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+
+      .page-wrapper:last-child {
+        break-after: auto !important;
+        page-break-after: auto !important;
+      }
+
+      .page-slot {
+        width: 210mm !important;
+        height: 297mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        overflow: hidden !important;
+        background: var(--sheet-paper-bg) !important;
+      }
+
+      .print-page {
+        width: 210mm !important;
+        height: 297mm !important;
+        max-height: 297mm !important;
+        transform: none !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        overflow: hidden !important;
+      }
+    }
+  </style>
+</head>
+<body data-tab="settings" data-theme="blue">
+  <div class="app-shell">
+    <!-- =================================================================
+         常時表示トップタブバー（印刷時は完全非表示）
+         ================================================================= -->
+    <header class="app-topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24" style="color:#fff;stroke-width:2.3;">
+            <path d="M3 13h18M7 10v6M12 8v10M17 10v6M19 11l2 2-2 2"/>
+          </svg>
+        </div>
+        <div style="min-width:0;">
+          <div class="brand-title">数直線プリント 自動生成スタジオ</div>
+          <div class="brand-sub">小学校算数・SVG精密描画・A4印刷対応</div>
+        </div>
+      </div>
+
+      <nav class="tab-group" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" id="tabSettingsBtn" data-switch-tab="settings">
+          <svg class="ico ico-sm" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>作成設定</span>
+        </button>
+        <button type="button" class="tab-btn" id="tabPreviewBtn" data-switch-tab="preview">
+          <svg class="ico ico-sm" viewBox="0 0 24 24">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="8" y1="13" x2="16" y2="13"/>
+            <line x1="8" y1="17" x2="13" y2="17"/>
+          </svg>
+          <span>プリントプレビュー</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <span class="topbar-pill" id="topbarSummaryPill">3枚・標準</span>
+      </div>
+    </header>
+
+    <!-- =================================================================
+         タブ1：作成設定（横広・ノンスクロール・自動スケーリング設計）
+         ================================================================= -->
+    <main class="view-panel" id="settingsView">
+      <div class="settings-stage" id="settingsStage">
+        <div class="stage-header">
+          <div class="stage-heading">
+            <h1>プリント作成設定</h1>
+            <p>1年生の0〜100から億・兆の大きな数まで、目盛りと範囲を自由にカスタマイズできます。</p>
+          </div>
+          <div class="stage-header-actions">
+            <span class="save-badge">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>設定を自動保存中</span>
+            </span>
+            <button type="button" class="btn btn-ghost" id="resetSettingsBtn">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>初期設定に戻す</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="dashboard-grid">
+          <!-- 列1：枚数・数の範囲 -->
+          <section class="config-card">
+            <h2 class="card-title">
+              <span class="card-title-num">1</span>
+              <span>枚数・数の範囲</span>
+            </h2>
+
+            <div class="field-block">
+              <div class="field-label">
+                <span>プリント作成枚数</span>
+                <span class="field-hint">1〜20枚（連番自動付与）</span>
+              </div>
+              <div class="stepper-row">
+                <button type="button" class="stepper-btn" id="sheetMinusBtn" aria-label="枚数を減らす">−</button>
+                <div class="stepper-input-wrap">
+                  <input type="number" class="stepper-input" id="sheetCountInput" min="1" max="20" value="3" aria-label="プリント作成枚数">
+                  <span class="stepper-unit">枚</span>
+                </div>
+                <button type="button" class="stepper-btn" id="sheetPlusBtn" aria-label="枚数を増やす">＋</button>
+                <input type="range" class="range-slider" id="sheetCountRange" min="1" max="20" value="3" aria-label="プリント作成枚数スライダー">
+              </div>
+            </div>
+
+            <div class="field-block" style="flex:1;justify-content:space-between;">
+              <div style="display:flex;flex-direction:column;gap:5px;">
+                <div class="field-label">
+                  <span>数の範囲・難易度</span>
+                  <span class="field-hint">1年〜発展・自由指定</span>
+                </div>
+                <div class="preset-stack" id="presetGroup">
+                  <div class="preset-grid-compact">
+                    <button type="button" class="preset-btn" data-preset="g1">
+                      <div class="preset-main">
+                        <span class="preset-name">1年（0〜100）</span>
+                        <span class="preset-desc">1・2・5・10とび</span>
+                      </div>
+                      <span class="preset-badge">1年</span>
+                    </button>
+                    <button type="button" class="preset-btn" data-preset="g2">
+                      <div class="preset-main">
+                        <span class="preset-name">2年（〜1万）</span>
+                        <span class="preset-desc">1・10・100刻み</span>
+                      </div>
+                      <span class="preset-badge">2年</span>
+                    </button>
+                    <button type="button" class="preset-btn" data-preset="basic">
+                      <div class="preset-main">
+                        <span class="preset-name">基礎（千〜10万）</span>
+                        <span class="preset-desc">算用数字中心</span>
+                      </div>
+                      <span class="preset-badge">3年</span>
+                    </button>
+                    <button type="button" class="preset-btn active" data-preset="standard">
+                      <div class="preset-main">
+                        <span class="preset-name">標準（万〜1億）</span>
+                        <span class="preset-desc">元プリント準拠</span>
+                      </div>
+                      <span class="preset-badge">推奨</span>
+                    </button>
+                    <button type="button" class="preset-btn" data-preset="advanced">
+                      <div class="preset-main">
+                        <span class="preset-name">発展（億〜兆）</span>
+                        <span class="preset-desc">位跨ぎ・大きな数</span>
+                      </div>
+                      <span class="preset-badge">応用</span>
+                    </button>
+                    <button type="button" class="preset-btn" data-preset="mix">
+                      <div class="preset-main">
+                        <span class="preset-name">ミックス</span>
+                        <span class="preset-desc">基礎〜発展を出題</span>
+                      </div>
+                      <span class="preset-badge">復習</span>
+                    </button>
+                  </div>
+                  <button type="button" class="preset-btn preset-btn-full" data-preset="custom">
+                    <div class="preset-main">
+                      <span class="preset-name">詳細指定（最小値〜最大値を自由に設定）</span>
+                      <span class="preset-desc">下の入力欄またはワンタッチ範囲で細かく指定</span>
+                    </div>
+                    <span class="preset-badge">自由</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 数の範囲 詳細指定（常時表示・編集で自動的にカスタム連動） -->
+              <div class="range-detail-box" id="rangeDetailBox">
+                <div class="field-label">
+                  <span>数の範囲を細かく指定</span>
+                  <span class="field-hint" id="rangeActiveHint">標準レンジ</span>
+                </div>
+                <div class="range-inputs-row">
+                  <input type="text" inputmode="numeric" class="range-num-input" id="rangeMinInput" value="0" aria-label="数の範囲の最小値">
+                  <span class="range-tilde">〜</span>
+                  <input type="text" inputmode="numeric" class="range-num-input" id="rangeMaxInput" value="100" aria-label="数の範囲の最大値">
+                </div>
+                <div class="quick-chips" id="quickRangeGroup" aria-label="よく使う範囲">
+                  <button type="button" class="quick-chip" data-rmin="0" data-rmax="20">0〜20</button>
+                  <button type="button" class="quick-chip" data-rmin="0" data-rmax="50">0〜50</button>
+                  <button type="button" class="quick-chip" data-rmin="0" data-rmax="100">0〜100</button>
+                  <button type="button" class="quick-chip" data-rmin="0" data-rmax="200">0〜200</button>
+                  <button type="button" class="quick-chip" data-rmin="0" data-rmax="1000">0〜1000</button>
+                  <button type="button" class="quick-chip" data-rmin="100" data-rmax="1000">100〜1000</button>
+                  <button type="button" class="quick-chip" data-rmin="0" data-rmax="10000">0〜1万</button>
+                  <button type="button" class="quick-chip" data-rmin="0" data-rmax="100000">0〜10万</button>
+                </div>
+                <div class="range-status-msg" id="rangeStatusMsg">
+                  ※ 入力やボタン選択で、その範囲内の数直線を自動生成します。
+                </div>
+              </div>
+            </div>
+
+            <div class="note-banner" id="digitsHintBanner">
+              ※ 億・兆の値を「算用数字のみ」で表示すると桁数が長くなるため、SVG内で文字縮小と段差配置を自動適用します。
+            </div>
+          </section>
+
+          <!-- 列2：出題構成・刻み幅・表記 -->
+          <section class="config-card config-card--dense">
+            <h2 class="card-title">
+              <span class="card-title-num">2</span>
+              <span>出題構成・1目盛り・表記</span>
+            </h2>
+
+            <div class="field-block">
+              <div class="field-label">
+                <span>出題構成</span>
+                <span class="field-hint">A4に最適配置</span>
+              </div>
+              <div class="seg-col" id="layoutGroup">
+                <button type="button" class="seg-btn active" data-layout="both">
+                  <span>標準（大問1 ＋ 大問2）</span>
+                  <span class="seg-btn-sub" style="margin:0;">読み取り＋□埋め</span>
+                </button>
+                <button type="button" class="seg-btn" data-layout="p1">
+                  <span>大問1（読み取り）のみ</span>
+                  <span class="seg-btn-sub" style="margin:0;">2問を大きく配置</span>
+                </button>
+                <button type="button" class="seg-btn" data-layout="p2">
+                  <span>大問2（□埋め）のみ</span>
+                  <span class="seg-btn-sub" style="margin:0;">反復演習に最適</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <div class="field-label">
+                <span>大問2の問題数</span>
+                <span class="field-hint" id="p2CountHint">4問（元プリント準拠）</span>
+              </div>
+              <div class="seg-group seg-4" id="p2CountGroup">
+                <button type="button" class="seg-btn" data-p2count="2">2問</button>
+                <button type="button" class="seg-btn" data-p2count="3">3問</button>
+                <button type="button" class="seg-btn active" data-p2count="4">4問</button>
+                <button type="button" class="seg-btn" data-p2count="5">5問</button>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <div class="field-label">
+                <span>1目盛りの大きさ（固定）</span>
+                <span class="field-hint" id="fixedStepHint">おまかせ（範囲に連動）</span>
+              </div>
+              <div class="seg-group seg-4" id="fixedStepGroup">
+                <button type="button" class="seg-btn active" data-fixedstep="auto">おまかせ</button>
+                <button type="button" class="seg-btn" data-fixedstep="1">1</button>
+                <button type="button" class="seg-btn" data-fixedstep="2">2</button>
+                <button type="button" class="seg-btn" data-fixedstep="5">5</button>
+                <button type="button" class="seg-btn" data-fixedstep="10">10</button>
+                <button type="button" class="seg-btn" data-fixedstep="50">50</button>
+                <button type="button" class="seg-btn" data-fixedstep="100">100</button>
+                <button type="button" class="seg-btn" data-fixedstep="1000">1000</button>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <div class="field-label">
+                <span>1目盛りの刻み幅・開始傾向</span>
+                <span class="field-hint" id="stepModeHint"></span>
+              </div>
+              <div class="seg-group seg-3" id="stepModeGroup">
+                <button type="button" class="seg-btn" data-stepmode="easy">
+                  やさしい
+                  <span class="seg-btn-sub">10の累乗系</span>
+                </button>
+                <button type="button" class="seg-btn active" data-stepmode="normal">
+                  標準
+                  <span class="seg-btn-sub">2・5系も含む</span>
+                </button>
+                <button type="button" class="seg-btn" data-stepmode="challenge">
+                  チャレンジ
+                  <span class="seg-btn-sub">途中開始・位跨ぎ</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <div class="field-label">
+                <span>目盛り下の数字の表示</span>
+                <span class="field-hint" id="labelModeHint">10・300・5万等を全表示</span>
+              </div>
+              <div class="seg-group seg-3" id="labelModeGroup">
+                <button type="button" class="seg-btn" data-labelmode="standard">標準</button>
+                <button type="button" class="seg-btn" data-labelmode="major">大目盛り</button>
+                <button type="button" class="seg-btn active" data-labelmode="round">切りがいい数</button>
+              </div>
+            </div>
+
+            <div class="field-block">
+              <div class="field-label">
+                <span>数値の表記スタイル</span>
+              </div>
+              <div class="seg-group seg-3" id="formatModeGroup">
+                <button type="button" class="seg-btn active" data-format="auto">
+                  自動
+                  <span class="seg-btn-sub">教科書準拠</span>
+                </button>
+                <button type="button" class="seg-btn" data-format="digits">
+                  算用数字
+                  <span class="seg-btn-sub">10000表記</span>
+                </button>
+                <button type="button" class="seg-btn" data-format="kanji">
+                  万・億・兆
+                  <span class="seg-btn-sub">命数法表記</span>
+                </button>
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <div class="toggle-text">
+                <span class="toggle-title">3けた区切りカンマ「,」</span>
+                <span class="toggle-sub">算用数字部分にのみ適用（例：10,000）</span>
+              </div>
+              <span class="switch">
+                <input type="checkbox" id="useCommaToggle">
+                <span class="switch-slider"></span>
+              </span>
+            </label>
+
+            <label class="toggle-row">
+              <div class="toggle-text">
+                <span class="toggle-title">解答プリントをセットで出力</span>
+                <span class="toggle-sub">問題プリントの後ろに赤字解答付きを配置</span>
+              </div>
+              <span class="switch">
+                <input type="checkbox" id="includeAnswersToggle" checked>
+                <span class="switch-slider"></span>
+              </span>
+            </label>
+          </section>
+
+          <!-- 列3：教材スタイル・ヘッダー・フッター -->
+          <section class="config-card">
+            <h2 class="card-title">
+              <span class="card-title-num">3</span>
+              <span>教材体裁・ヘッダー編集</span>
+            </h2>
+
+            <div class="field-block">
+              <div class="field-label">
+                <span>プリント配色テーマ</span>
+              </div>
+              <div class="theme-grid" id="themeGroup">
+                <button type="button" class="theme-chip active" data-theme-choice="blue">
+                  <span class="swatch-dot" style="background:linear-gradient(135deg,#1d4ed8,#dbeafe);"></span>
+                  <span>教育ブルー</span>
+                </button>
+                <button type="button" class="theme-chip" data-theme-choice="navy">
+                  <span class="swatch-dot" style="background:linear-gradient(135deg,#1e3a5f,#f8f5ec);"></span>
+                  <span>ネイビー</span>
+                </button>
+                <button type="button" class="theme-chip" data-theme-choice="green">
+                  <span class="swatch-dot" style="background:linear-gradient(135deg,#047857,#d1fae5);"></span>
+                  <span>グリーン</span>
+                </button>
+                <button type="button" class="theme-chip" data-theme-choice="mono">
+                  <span class="swatch-dot" style="background:linear-gradient(135deg,#1f2937,#e5e7eb);"></span>
+                  <span>モノクロ</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="two-col-inputs">
+              <div class="field-block">
+                <label class="field-label" for="unitNameInput">単元名</label>
+                <input type="text" class="text-input" id="unitNameInput" value="大きな数" maxlength="20">
+              </div>
+              <div class="field-block">
+                <label class="field-label" for="mainTitleInput">メインタイトル</label>
+                <input type="text" class="text-input" id="mainTitleInput" value="数直線を使って" maxlength="26">
+              </div>
+            </div>
+
+            <div class="field-block">
+              <label class="field-label" for="footerTextInput">
+                <span>フッター文言（任意）</span>
+                <span class="field-hint">学校名・クラス等</span>
+              </label>
+              <input type="text" class="text-input" id="footerTextInput" value="" placeholder="例：〇〇小学校 4年算数プリント（空欄可）" maxlength="48">
+            </div>
+
+            <div class="field-block" style="gap:7px;">
+              <label class="toggle-row">
+                <div class="toggle-text">
+                  <span class="toggle-title">漢字のふりがな（ルビ）</span>
+                  <span class="toggle-sub">問題文・見出しの漢字に &lt;ruby&gt; を表示</span>
+                </div>
+                <span class="switch">
+                  <input type="checkbox" id="useRubyToggle" checked>
+                  <span class="switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="toggle-row">
+                <div class="toggle-text">
+                  <span class="toggle-title">タイトル末尾の自動連番</span>
+                  <span class="toggle-sub">複数枚時に (1), (2), (3)… を付与</span>
+                </div>
+                <span class="switch">
+                  <input type="checkbox" id="autoNumberToggle" checked>
+                  <span class="switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="toggle-row">
+                <div class="toggle-text">
+                  <span class="toggle-title">記名欄（年・組・名前）</span>
+                  <span class="toggle-sub">右上に児童の記名枠を表示</span>
+                </div>
+                <span class="switch">
+                  <input type="checkbox" id="showNameBoxToggle" checked>
+                  <span class="switch-slider"></span>
+                </span>
+              </label>
+
+              <label class="toggle-row">
+                <div class="toggle-text">
+                  <span class="toggle-title">日付・点数欄を追加</span>
+                  <span class="toggle-sub">記名欄の上部に月日・得点枠を表示</span>
+                </div>
+                <span class="switch">
+                  <input type="checkbox" id="showDateScoreToggle">
+                  <span class="switch-slider"></span>
+                </span>
+              </label>
+            </div>
+          </section>
+
+          <!-- 列4：リアルタイム仕上がりプレビュー＆生成ボタン -->
+          <section class="config-card">
+            <h2 class="card-title">
+              <span class="card-title-num">4</span>
+              <span>仕上がりイメージ</span>
+            </h2>
+
+            <div class="preview-card-body">
+              <div class="mini-a4-frame" id="miniA4Frame">
+                <div class="mini-a4-box" id="miniA4Box">
+                  <div class="mini-a4-inner" id="miniA4Inner"></div>
+                </div>
+              </div>
+
+              <div class="summary-strip" id="summaryStrip">
+                <div class="summary-line">
+                  <span>出力ページ合計</span>
+                  <span class="summary-strong" id="summaryTotalPages">6ページ</span>
+                </div>
+                <div class="summary-line" style="font-size:10.6px;opacity:0.9;">
+                  <span id="summaryBreakdown">問題 3枚 ＋ 解答 3枚</span>
+                  <span id="summaryPresetLabel">標準・4問</span>
+                </div>
+              </div>
+
+              <div class="cta-stack">
+                <button type="button" class="btn btn-primary" id="goPreviewBtn" style="width:100%;padding:12px;">
+                  <span>プリントを生成してプレビューへ</span>
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </button>
+                <button type="button" class="btn btn-secondary" id="shuffleFromSettingsBtn" style="width:100%;padding:8px;font-size:12px;">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                  <span>問題パターンをシャッフル</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- =================================================================
+         タブ2：プリントプレビュー（縦スクロール・A4印刷最適化）
+         ================================================================= -->
+    <section class="view-panel" id="previewView">
+      <div class="preview-toolbar">
+        <div class="tb-group">
+          <button type="button" class="btn btn-secondary" id="backToSettingsBtn" style="padding:6px 11px;font-size:12px;">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
+            <span>設定に戻る</span>
+          </button>
+          <span class="page-count-chip" id="previewCountChip">合計 6 ページ</span>
+        </div>
+
+        <div class="tb-group">
+          <div class="tb-seg" role="group" aria-label="表示モード">
+            <button type="button" class="tb-seg-btn" data-viewmode="problem">問題のみ</button>
+            <button type="button" class="tb-seg-btn" data-viewmode="answer">解答付き</button>
+            <button type="button" class="tb-seg-btn active" data-viewmode="both">問題＋解答</button>
+          </div>
+
+          <div class="zoom-control" aria-label="表示倍率">
+            <button type="button" class="zoom-btn" id="zoomOutBtn" title="縮小">−</button>
+            <span class="zoom-val" id="zoomValText">85%</span>
+            <button type="button" class="zoom-btn" id="zoomInBtn" title="拡大">＋</button>
+          </div>
+          <button type="button" class="zoom-fit-btn" id="zoomFitBtn">幅に合わせる</button>
+        </div>
+
+        <div class="tb-group">
+          <button type="button" class="btn btn-secondary" id="regenAllBtn" style="padding:7px 12px;font-size:12px;">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span>すべて再生成</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="printBtn" style="padding:7px 16px;font-size:12.5px;">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            <span>印刷 / PDF保存</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="preview-scroll" id="previewScroll">
+        <!-- 動的生成されたA4プリントシート群 -->
+      </div>
+    </section>
+  </div>
+
+  <!-- トースト通知 -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- 初期設定リセット確認モーダル（confirm不使用） -->
+  <div class="modal-overlay" id="resetModal" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+    <div class="modal-box">
+      <h3 class="modal-title" id="resetModalTitle">初期設定に戻しますか？</h3>
+      <p class="modal-desc">
+        保存されている枚数・難易度・表記・ヘッダー／フッター文言などの設定がすべて初期状態にリセットされます。
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="resetCancelBtn" style="padding:8px 14px;font-size:12.5px;">キャンセル</button>
+        <button type="button" class="btn btn-primary" id="resetConfirmBtn" style="padding:8px 14px;font-size:12.5px;background:#dc2626;box-shadow:none;">リセットする</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =================================================================
+         1. 定数・デフォルト設定・状態管理
+         ================================================================= */
+      const STORAGE_KEY = 'number_line_worksheet_settings_v1';
+      const MM_TO_PX = 96 / 25.4;
+      const A4_WIDTH_PX = 210 * MM_TO_PX;   // 約 793.7px
+      const A4_HEIGHT_PX = 297 * MM_TO_PX;  // 約 1122.5px
+      const STAGE_BASE_W = 1280;
+      const STAGE_BASE_H = 690;
+      const KANA_LABELS = ['あ', 'い', 'う', 'え'];
+
+      const DEFAULT_SETTINGS = {
+        sheetCount: 3,
+        preset: 'standard',        // 'g1' | 'g2' | 'basic' | 'standard' | 'advanced' | 'mix' | 'custom'
+        fixedStep: 'auto',         // 'auto' | '1' | '2' | '5' | '10' | '50' | '100' | '1000'
+        rangeMin: '0',             // カスタム最小値（BigInt互換文字列）
+        rangeMax: '100',           // カスタム最大値（BigInt互換文字列）
+        layout: 'both',            // 'both' | 'p1' | 'p2'
+        p2Count: 4,                // 2..5
+        stepMode: 'normal',        // 'easy' | 'normal' | 'challenge'
+        labelMode: 'round',        // 'standard' | 'major' | 'round'
+        formatMode: 'auto',        // 'auto' | 'digits' | 'kanji'
+        useComma: false,
+        includeAnswers: true,
+        theme: 'blue',             // 'blue' | 'navy' | 'green' | 'mono'
+        unitName: '大きな数',
+        mainTitle: '数直線を使って',
+        footerText: '',
+        useRuby: true,
+        autoNumber: true,
+        showNameBox: true,
+        showDateScore: false
+      };
+
+      const PRESET_LABEL_MAP = {
+        g1: '1年',
+        g2: '2年',
+        basic: '基礎',
+        standard: '標準',
+        advanced: '発展',
+        mix: 'ミックス',
+        custom: 'カスタム'
+      };
+
+      const PRESET_DISPLAY_RANGE = {
+        g1: { min: '0', max: '100' },
+        g2: { min: '0', max: '10000' },
+        basic: { min: '0', max: '100000' },
+        standard: { min: '0', max: '100000000' },
+        advanced: { min: '0', max: '1000000000000' },
+        mix: { min: '0', max: '1000000000000' }
+      };
+
+      const STEP_RECOMMENDED_RANGE = {
+        '1': { min: 0n, max: 100n },
+        '2': { min: 0n, max: 100n },
+        '5': { min: 0n, max: 100n },
+        '10': { min: 0n, max: 1000n },
+        '50': { min: 0n, max: 2000n },
+        '100': { min: 0n, max: 10000n },
+        '1000': { min: 0n, max: 50000n }
+      };
+
+      const state = {
+        settings: loadSettings(),
+        activeTab: 'settings',
+        previewMode: 'both', // 'problem' | 'answer' | 'both'
+        zoom: 0.82,
+        sheets: []           // 各要素: { p1List: [NumberLineSpec...], p2List: [NumberLineSpec...] }
+      };
+      state.previewMode = state.settings.includeAnswers ? 'both' : 'problem';
+
+      /* =================================================================
+         2. 数値フォーマット（BigInt完全対応・命数法／算用数字）
+         ================================================================= */
+      function insertCommas(digitStr) {
+        return digitStr.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      /* =================================================================
+         3. 数値フォーマット・HTML/ルビ補助・乱数ヘルパー
+         ================================================================= */
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function rb(kanji, yomi, useRuby) {
+        return useRuby
+          ? `<ruby>${escapeHtml(kanji)}<rt>${escapeHtml(yomi)}</rt></ruby>`
+          : escapeHtml(kanji);
+      }
+
+      const HEADER_RUBY_MAP = [
+        ['数直線', 'すうちょくせん'],
+        ['大きな数', 'おおきなかず'],
+        ['直線', 'ちょくせん'],
+        ['問題', 'もんだい'],
+        ['解答', 'かいとう'],
+        ['練習', 'れんしゅう'],
+        ['確認', 'かくにん'],
+        ['復習', 'ふくしゅう'],
+        ['算数', 'さんすう'],
+        ['学習', 'がくしゅう'],
+        ['計算', 'けいさん'],
+        ['使', 'つか'],
+        ['数', 'かず'],
+        ['大', 'おお'],
+        ['小', 'ちい'],
+        ['表', 'あらわ'],
+        ['書', 'か'],
+        ['読', 'よ'],
+        ['見', 'み'],
+        ['答', 'こた'],
+        ['目', 'め'],
+        ['億', 'おく'],
+        ['兆', 'ちょう'],
+        ['万', 'まん'],
+        ['千', 'せん'],
+        ['百', 'ひゃく'],
+        ['十', 'じゅう'],
+        ['位', 'くらい']
+      ];
+      const HEADER_RUBY_REGEX = new RegExp(
+        HEADER_RUBY_MAP.map(([k]) => k).join('|'),
+        'g'
+      );
+      const HEADER_RUBY_DICT = new Map(HEADER_RUBY_MAP);
+
+      function decorateHeaderText(text, useRuby) {
+        const src = String(text ?? '');
+        if (!useRuby) return escapeHtml(src);
+        let out = '';
+        let lastIndex = 0;
+        HEADER_RUBY_REGEX.lastIndex = 0;
+        let match;
+        while ((match = HEADER_RUBY_REGEX.exec(src)) !== null) {
+          if (match.index > lastIndex) {
+            out += escapeHtml(src.slice(lastIndex, match.index));
+          }
+          const word = match[0];
+          const reading = HEADER_RUBY_DICT.get(word);
+          out += `<ruby>${escapeHtml(word)}<rt>${escapeHtml(reading)}</rt></ruby>`;
+          lastIndex = match.index + word.length;
+        }
+        if (lastIndex < src.length) {
+          out += escapeHtml(src.slice(lastIndex));
+        }
+        return out;
+      }
+
+      /**
+       * SVGラベル・回答枠の幅を文字種別におおまかに見積もる
+       */
+      function estimateTextWidth(text, fontSize) {
+        const s = String(text ?? '');
+        let w = 0;
+        for (const ch of s) {
+          if (ch === ',' || ch === '.' || ch === ' ') {
+            w += fontSize * 0.34;
+          } else if (/^[\x20-\x7E]$/.test(ch)) {
+            w += fontSize * 0.62;
+          } else {
+            w += fontSize * 1.02;
+          }
+        }
+        return w;
+      }
+
+      function resolveFormatMode(preferFormat) {
+        const mode = state.settings.formatMode;
+        if (mode === 'digits' || mode === 'kanji') return mode;
+        return preferFormat || 'kanji';
+      }
+
+      /**
+       * BigInt数値を日本の算数教科書準拠（算用数字 / 万・億・兆の命数法）で文字列化する
+       */
+      function formatJapaneseNumber(rawVal, mode, useComma) {
+        let v = typeof rawVal === 'bigint' ? rawVal : BigInt(rawVal);
+        const sign = v < 0n ? '-' : '';
+        if (v < 0n) v = -v;
+        if (v === 0n) return '0';
+
+        const fmtChunk = (n) => {
+          const d = n.toString();
+          return useComma ? insertCommas(d) : d;
+        };
+
+        if (mode === 'digits' || v < 10000n) {
+          return sign + fmtChunk(v);
+        }
+
+        const cho = v / 1000000000000n;
+        const oku = (v % 1000000000000n) / 100000000n;
+        const man = (v % 100000000n) / 10000n;
+        const rem = v % 10000n;
+
+        let out = '';
+        if (cho > 0n) out += `${fmtChunk(cho)}兆`;
+        if (oku > 0n) out += `${fmtChunk(oku)}億`;
+        if (man > 0n) out += `${fmtChunk(man)}万`;
+        if (rem > 0n) out += fmtChunk(rem);
+        return sign + (out || '0');
+      }
+
+      function formatRangeShort(val) {
+        return formatJapaneseNumber(val, 'auto', false);
+      }
+
+      /**
+       * 全角数字・カンマ・万/億/兆を含む入力を安全に非負BigIntへ変換する
+       */
+      function parseBigIntSafe(raw, fallback) {
+        const fb = typeof fallback === 'bigint' ? fallback : 0n;
+        if (raw === null || raw === undefined) return fb;
+        let s = String(raw)
+          .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+          .replace(/[－−]/g, '-')
+          .replace(/[,\s，、]/g, '');
+        if (!s) return fb;
+        if (/^-?\d+$/.test(s)) {
+          const v = BigInt(s);
+          return v < 0n ? 0n : v;
+        }
+        // 万・億・兆混在表記（例：1億2000万）への対応
+        const unitMap = [
+          ['兆', 1000000000000n],
+          ['億', 100000000n],
+          ['万', 10000n]
+        ];
+        let total = 0n;
+        let rest = s;
+        let matchedAny = false;
+        for (const [unit, mult] of unitMap) {
+          const idx = rest.indexOf(unit);
+          if (idx !== -1) {
+            const head = rest.slice(0, idx);
+            if (!/^\d*$/.test(head)) return fb;
+            const num = head === '' ? 1n : BigInt(head);
+            total += num * mult;
+            rest = rest.slice(idx + 1);
+            matchedAny = true;
+          }
+        }
+        if (matchedAny) {
+          if (rest && !/^\d+$/.test(rest)) return fb;
+          if (rest) total += BigInt(rest);
+          return total < 0n ? 0n : total;
+        }
+        return fb;
+      }
+
+      function randInt(min, max) {
+        const lo = Math.ceil(min);
+        const hi = Math.floor(max);
+        return Math.floor(Math.random() * (hi - lo + 1)) + lo;
+      }
+
+      function pickRandom(arr) {
+        if (!arr || arr.length === 0) return undefined;
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      /* =================================================================
+         4. 数直線テンプレート群・プール抽出・カスタム範囲動的生成
+         ================================================================= */
+      const TEMPLATES = {
+        g1: [
+          { id: 'g1_1', start: 0n, step: 1n, ticks: 20, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10, 20], [0, 5, 10, 15, 20]] },
+          { id: 'g1_2', start: 10n, step: 1n, ticks: 20, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g1_3', start: 30n, step: 1n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g1_4', start: 50n, step: 1n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g1_5', start: 80n, step: 1n, ticks: 20, level: 'challenge', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g1_6', start: 0n, step: 2n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g1_7', start: 20n, step: 2n, ticks: 20, level: 'challenge', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g1_8', start: 0n, step: 5n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20], [0, 4, 8, 12, 16, 20]] },
+          { id: 'g1_9', start: 0n, step: 5n, ticks: 10, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10]] },
+          { id: 'g1_10', start: 0n, step: 10n, ticks: 10, level: 'easy', preferFormat: 'digits', labelSet: [[0, 5, 10]] }
+        ],
+        g2: [
+          { id: 'g2_1', start: 0n, step: 10n, ticks: 20, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g2_2', start: 200n, step: 10n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g2_3', start: 0n, step: 50n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g2_4', start: 0n, step: 100n, ticks: 10, level: 'easy', preferFormat: 'digits', labelSet: [[0, 5, 10]] },
+          { id: 'g2_5', start: 0n, step: 100n, ticks: 20, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g2_6', start: 1000n, step: 100n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g2_7', start: 3000n, step: 100n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g2_8', start: 0n, step: 1000n, ticks: 10, level: 'easy', preferFormat: 'digits', labelSet: [[0, 5, 10]] },
+          { id: 'g2_9', start: 100n, step: 1n, ticks: 20, level: 'challenge', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g2_10', start: 990n, step: 1n, ticks: 20, level: 'challenge', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g2_11', start: 200n, step: 2n, ticks: 20, level: 'challenge', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'g2_12', start: 150n, step: 5n, ticks: 20, level: 'challenge', preferFormat: 'digits', labelSet: [[0, 10, 20]] }
+        ],
+        basic: [
+          { id: 'b1', start: 0n, step: 100n, ticks: 20, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'b2', start: 1000n, step: 100n, ticks: 20, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'b3', start: 0n, step: 200n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'b4', start: 0n, step: 500n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'b5', start: 0n, step: 1000n, ticks: 20, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10, 20], [0, 10]] },
+          { id: 'b6', start: 10000n, step: 1000n, ticks: 20, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10], [0, 10, 20]] },
+          { id: 'b7', start: 20000n, step: 1000n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'b8', start: 0n, step: 2000n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'b9', start: 0n, step: 5000n, ticks: 20, level: 'normal', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'b10', start: 30000n, step: 2000n, ticks: 20, level: 'challenge', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'b11', start: 8000n, step: 200n, ticks: 20, level: 'challenge', preferFormat: 'digits', labelSet: [[0, 10, 20]] },
+          { id: 'b12', start: 70000n, step: 1500n > 0n ? 1000n : 1000n, ticks: 30, level: 'challenge', preferFormat: 'digits', labelSet: [[0, 10, 20, 30]] }
+        ],
+        standard: [
+          { id: 's1', start: 0n, step: 50000n, ticks: 20, level: 'normal', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 's2', start: 80000000n, step: 1000000n, ticks: 20, level: 'easy', preferFormat: 'kanji', labelSet: [[0, 10, 20], [0, 10]] },
+          { id: 's3', start: 10000n, step: 1000n, ticks: 20, level: 'easy', preferFormat: 'digits', labelSet: [[0, 10], [0, 10, 20]] },
+          { id: 's4', start: 5000000n, step: 500000n, ticks: 20, level: 'normal', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 's5', start: 80000000n, step: 1000000n, ticks: 20, level: 'normal', preferFormat: 'kanji', labelSet: [[0, 10], [0, 10, 20]] },
+          { id: 's6', start: 0n, step: 10000n, ticks: 20, level: 'easy', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 's7', start: 100000n, step: 10000n, ticks: 20, level: 'easy', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 's8', start: 0n, step: 100000n, ticks: 20, level: 'easy', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 's9', start: 2000000n, step: 100000n, ticks: 20, level: 'normal', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 's10', start: 0n, step: 2000000n, ticks: 20, level: 'normal', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 's11', start: 0n, step: 1000000n, ticks: 30, level: 'easy', preferFormat: 'kanji', labelSet: [[0, 10, 20, 30], [0, 10, 20]] },
+          { id: 's12', start: 90000000n, step: 1000000n, ticks: 20, level: 'challenge', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 's13', start: 70000000n, step: 2000000n, ticks: 20, level: 'challenge', preferFormat: 'kanji', labelSet: [[0, 10, 20]] }
+        ],
+        advanced: [
+          { id: 'a1', start: 0n, step: 10000000n, ticks: 20, level: 'easy', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a2', start: 800000000n, step: 20000000n, ticks: 20, level: 'normal', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a3', start: 900000000n, step: 10000000n, ticks: 20, level: 'challenge', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a4', start: 0n, step: 100000000n, ticks: 20, level: 'easy', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a5', start: 5000000000n, step: 100000000n, ticks: 20, level: 'normal', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a6', start: 9000000000n, step: 100000000n, ticks: 20, level: 'challenge', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a7', start: 95000000n, step: 1000000n, ticks: 20, level: 'challenge', preferFormat: 'kanji', labelSet: [[0, 5, 15, 20], [0, 10, 20]] },
+          { id: 'a8', start: 950000000n, step: 5000000n, ticks: 20, level: 'challenge', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a9', start: 0n, step: 100000000000n, ticks: 20, level: 'easy', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a10', start: 800000000000n, step: 20000000000n, ticks: 20, level: 'normal', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a11', start: 900000000000n, step: 10000000000n, ticks: 20, level: 'challenge', preferFormat: 'kanji', labelSet: [[0, 10, 20]] },
+          { id: 'a12', start: 0n, step: 1000000000000n, ticks: 20, level: 'easy', preferFormat: 'kanji', labelSet: [[0, 10, 20]] }
+        ]
+      };
+
+      function getTemplatePool(preset, stepMode, fixedStep) {
+        let base;
+        if (preset === 'mix') {
+          base = [...TEMPLATES.basic, ...TEMPLATES.standard, ...TEMPLATES.advanced];
+        } else if (TEMPLATES[preset]) {
+          base = TEMPLATES[preset].slice();
+        } else {
+          return [];
+        }
+
+        if (fixedStep && fixedStep !== 'auto') {
+          const target = BigInt(fixedStep);
+          return base.filter(t => t.step === target);
+        }
+
+        let filtered;
+        if (stepMode === 'easy') {
+          filtered = base.filter(t => t.level === 'easy');
+        } else if (stepMode === 'challenge') {
+          filtered = base.filter(t => t.level === 'challenge' || t.level === 'normal');
+        } else {
+          filtered = base.filter(t => t.level !== 'challenge');
+        }
+        return filtered.length > 0 ? filtered : base;
+      }
+
+      /**
+       * 指定した最小値・最大値と1目盛りサイズから破綻のない数直線テンプレートを動的生成する
+       */
+      function generateDynamicTemplate(rawMin, rawMax, fixedStep, stepMode) {
+        const minVal = parseBigIntSafe(rawMin, 0n);
+        let maxVal = parseBigIntSafe(rawMax, 100n);
+        if (maxVal <= minVal) {
+          maxVal = minVal + (fixedStep !== 'auto' ? BigInt(fixedStep) * 10n : 20n);
+        }
+        const span = maxVal - minVal;
+
+        // 1) 1目盛りの決定
+        let step;
+        if (fixedStep && fixedStep !== 'auto') {
+          step = BigInt(fixedStep);
+        } else {
+          const approx = span / 20n;
+          let pow10 = 1n;
+          while (pow10 * 10n <= (approx > 0n ? approx : 1n)) {
+            pow10 *= 10n;
+          }
+          const mults = stepMode === 'easy' ? [1n] : [1n, 2n, 5n];
+          const candidates = [];
+          for (const base of [pow10 / 10n, pow10, pow10 * 10n]) {
+            if (base < 1n) continue;
+            for (const m of mults) {
+              candidates.push(base * m);
+            }
+          }
+          // 目盛り数が 10〜25 に収まり、20 に近い刻みを優先選択
+          let best = candidates[0] || 1n;
+          let bestScore = Infinity;
+          for (const c of candidates) {
+            const cnt = span / c;
+            if (cnt < 5n) continue;
+            const cntNum = cnt > 1000n ? 1000 : Number(cnt);
+            let score = Math.abs(cntNum - 20);
+            if (cntNum < 10 || cntNum > 25) score += 30;
+            if (score < bestScore) {
+              bestScore = score;
+              best = c;
+            }
+          }
+          step = best;
+        }
+
+        // 2) 目盛り本数（ticks）と開始位置（start）の決定
+        const availableTicks = span / step;
+        let ticks;
+        if (availableTicks <= 10n) {
+          ticks = Math.max(5, Number(availableTicks));
+        } else if (availableTicks <= 20n) {
+          if (availableTicks === 20n || availableTicks === 15n || availableTicks === 10n) {
+            ticks = Number(availableTicks);
+          } else {
+            ticks = stepMode === 'easy' ? 10 : Number(availableTicks);
+          }
+        } else {
+          ticks = (stepMode === 'easy' && availableTicks % 20n !== 0n && availableTicks >= 10n)
+            ? 10
+            : 20;
+        }
+
+        let start = minVal;
+        const neededSpan = BigInt(ticks) * step;
+        if (span > neededSpan) {
+          const maxStart = maxVal - neededSpan;
+          const alignCandidates = stepMode === 'challenge'
+            ? [step * 5n, step]
+            : [step * 10n, step * 5n, step];
+          for (const align of alignCandidates) {
+            const rem = minVal % align;
+            const minAligned = rem === 0n ? minVal : minVal + (align - rem);
+            const maxAligned = maxStart - (maxStart % align);
+            if (maxAligned >= minAligned) {
+              const maxIdx = (maxAligned - minAligned) / align;
+              let pickIdx = 0n;
+              if (maxIdx > 0n) {
+                const limit = maxIdx < BigInt(Number.MAX_SAFE_INTEGER)
+                  ? Number(maxIdx)
+                  : 1000000;
+                pickIdx = BigInt(randInt(0, limit));
+              }
+              start = minAligned + pickIdx * align;
+              break;
+            }
+          }
+        }
+
+        // 3) 基準値候補（labelSet）の作成
+        const majorUnit = step * 10n;
+        const majorIndices = [];
+        for (let i = 0; i <= ticks; i++) {
+          if ((start + BigInt(i) * step) % majorUnit === 0n) {
+            majorIndices.push(i);
+          }
+        }
+        const labelSet = [];
+        if (majorIndices.length >= 2) {
+          labelSet.push(majorIndices);
+        } else {
+          const midUnit = step * 5n;
+          const midIndices = [];
+          for (let i = 0; i <= ticks; i++) {
+            if ((start + BigInt(i) * step) % midUnit === 0n) {
+              midIndices.push(i);
+            }
+          }
+          if (midIndices.length >= 2) {
+            labelSet.push(midIndices);
+          } else {
+            labelSet.push([0, Math.floor(ticks / 2), ticks]);
+          }
+        }
+
+        const endVal = start + BigInt(ticks) * step;
+        const preferFormat = endVal >= 100000n ? 'kanji' : 'digits';
+
+        return {
+          id: `dyn_${start.toString()}_${step.toString()}_${ticks}`,
+          start,
+          step,
+          ticks,
+          level: stepMode || 'normal',
+          preferFormat,
+          labelSet
+        };
+      }
+
+      /**
+       * 1目盛りの値を m × 10^k に分解する（BigInt完全対応）
+       */
+      function getStepBaseInfo(stepVal) {
+        const s = stepVal < 0n ? -stepVal : stepVal;
+        if (s === 0n) return { mantissa: 1n, pow10: 1n };
+        let m = s;
+        let pow10 = 1n;
+        while (m >= 10n && m % 10n === 0n) {
+          m /= 10n;
+          pow10 *= 10n;
+        }
+        return { mantissa: m, pow10 };
+      }
+
+      /**
+       * 「大目盛り」「切りがいい数」モード向けに、
+       * 保護する基準大目盛り(majorTicks)と表示候補(roundTicks)を算出する
+       */
+      function computeRoundLabelInfo(template, mode) {
+        const { start, step, ticks } = template;
+        const { mantissa, pow10 } = getStepBaseInfo(step);
+        const majorTicks = [];
+        const roundTicks = [];
+
+        // 10×step の倍数（太い大目盛り）を収集
+        const majorUnit = step * 10n;
+        for (let i = 0; i <= ticks; i++) {
+          const val = start + BigInt(i) * step;
+          if (val % majorUnit === 0n) {
+            majorTicks.push(i);
+          }
+        }
+
+        if (mode === 'major') {
+          if (majorTicks.length >= 2) {
+            return { majorTicks, roundTicks: majorTicks };
+          }
+          const fallback = (template.labelSet && template.labelSet[0]) ? template.labelSet[0].slice() : [0, ticks];
+          return { majorTicks: fallback, roundTicks: fallback };
+        }
+
+        // 'round'（切りがいい数をすべて表示）
+        // - 5×10^k 刻み（5, 50, 500, 5000, 5万, 50万…）：10^(k+1) の倍数（0, 10, 20… / 0, 100, 300… / 0, 1万, 5万, 7万…）
+        // - 1×10^k (k>=1) 刻みかつ10目盛り以下（0〜100の10刻み, 0〜1000の100刻み, 0〜10万の1万刻み）：全目盛りを候補とし問題位置のみ隠す
+        // - 1刻み（0〜20等）や 2×10^k 刻み・20目盛り以上：5目盛りごと（0, 5, 10, 15, 20 / 0, 10, 20… / 8000万, 8500万, 9000万, 9500万, 1億）
+        let unit;
+        if (mantissa === 5n) {
+          unit = pow10 * 10n;
+        } else if (mantissa === 1n && pow10 >= 10n && ticks <= 10) {
+          unit = step;
+        } else if (mantissa === 2n) {
+          unit = pow10 * 10n;
+        } else {
+          unit = step * 5n;
+        }
+
+        for (let i = 0; i <= ticks; i++) {
+          const val = start + BigInt(i) * step;
+          if (val % unit === 0n) {
+            roundTicks.push(i);
+          }
+        }
+
+        if (roundTicks.length >= 2) {
+          const safeMajor = majorTicks.length >= 2 ? majorTicks : [roundTicks[0], roundTicks[roundTicks.length - 1]];
+          return { majorTicks: safeMajor, roundTicks };
+        }
+
+        // start が step の倍数でない変則問題（例：7500始まり・1000刻み）はテンプレート基準値を尊重
+        const fallback = (template.labelSet && template.labelSet[0]) ? template.labelSet[0].slice() : [0, ticks];
+        return { majorTicks: fallback, roundTicks: fallback };
+      }
+
+      /**
+       * 指定条件で重ならないターゲット目盛りインデックスを選択する
+       */
+      function selectTargetTicks(totalTicks, labelTicks, desiredCount, minGap) {
+        const labelSet = new Set(labelTicks);
+        const candidates = [];
+        for (let i = 0; i <= totalTicks; i++) {
+          if (!labelSet.has(i)) {
+            // 端すぎる0はできれば避ける（ただし選択肢が不足する場合のみ許可）
+            if (i === 0 && labelTicks.some(l => l <= 2) && totalTicks >= 10) continue;
+            candidates.push(i);
+          }
+        }
+
+        const safeDesired = Math.min(desiredCount, candidates.length);
+        const baseGap = totalTicks <= 8 ? 1 : (totalTicks <= 12 ? Math.min(minGap, 2) : minGap);
+
+        // 複数回リトライして、区間全体にバランスよく分散した位置を選ぶ
+        for (let attempt = 0; attempt < 60; attempt++) {
+          const gap = attempt < 35 ? baseGap : Math.max(1, baseGap - 1);
+          const pool = shuffleArray(candidates);
+          const picked = [];
+
+          for (const tick of pool) {
+            if (picked.every(p => Math.abs(p - tick) >= gap)) {
+              picked.push(tick);
+              if (picked.length === safeDesired) break;
+            }
+          }
+
+          if (picked.length === safeDesired) {
+            picked.sort((a, b) => a - b);
+            // すべて片側に偏りすぎないようにチェック（大問1のあ〜え等）
+            if (safeDesired <= 1 || picked[picked.length - 1] - picked[0] >= (safeDesired - 1) * gap) {
+              return picked;
+            }
+          }
+        }
+
+        // フォールバック：等間隔寄りから確実に取得
+        const sorted = candidates.slice();
+        const result = [];
+        const step = Math.max(1, Math.floor(sorted.length / Math.max(1, safeDesired)));
+        for (let k = 0; k < safeDesired && k * step < sorted.length; k++) {
+          result.push(sorted[k * step]);
+        }
+        return result.sort((a, b) => a - b);
+      }
+
+      /**
+       * 1つの数直線問題データモデルを生成（全値を同一モデルから算出）
+       */
+      function buildNumberLineSpec(template, kind, overrideLabelTicks) {
+        const effectiveFormat = resolveFormatMode(template.preferFormat);
+        const labelMode = state.settings.labelMode || 'round';
+        let labelTicks;
+        let roundCandidates = null;
+        let protectedMajor = null;
+
+        if (labelMode === 'round' || labelMode === 'major') {
+          const info = computeRoundLabelInfo(template, labelMode);
+          roundCandidates = info.roundTicks;
+          protectedMajor = info.majorTicks;
+          labelTicks = roundCandidates.slice().sort((a, b) => a - b);
+        } else {
+          labelTicks = (overrideLabelTicks || pickRandom(template.labelSet)).slice().sort((a, b) => a - b);
+        }
+
+        // 同一基準帯でも目盛り配置と空欄位置を毎回変化させる
+        let desiredCount;
+        let minGap;
+        if (kind === 'reading') {
+          // 大問1：「あ・い・う・え」4箇所（短い目盛り数のときは安全に間隔調整）
+          desiredCount = 4;
+          minGap = template.ticks >= 25 ? 4 : (template.ticks >= 15 ? 3 : 2);
+        } else {
+          // 大問2：通常3箇所（短い目盛り数や桁が長い時は2箇所で重なり防止）
+          const longestValStr = formatJapaneseNumber(
+            template.start + BigInt(template.ticks) * template.step,
+            effectiveFormat,
+            state.settings.useComma
+          );
+          desiredCount = (template.ticks <= 10 || longestValStr.length >= 9 || (effectiveFormat === 'digits' && longestValStr.length >= 7))
+            ? 2
+            : 3;
+          minGap = template.ticks <= 10 ? 2 : (desiredCount === 2 ? 6 : (template.ticks >= 25 ? 6 : 4));
+        }
+
+        const labelSetNow = new Set(labelTicks);
+        let freeCount = 0;
+        for (let i = 0; i <= template.ticks; i++) {
+          if (!labelSetNow.has(i)) {
+            if (i === 0 && labelTicks.some(l => l <= 2) && template.ticks >= 10) continue;
+            freeCount++;
+          }
+        }
+
+        let targetTicks;
+        if (labelMode === 'round' && freeCount < desiredCount && protectedMajor) {
+          // 全目盛りが「切りがいい数」になる数直線では、大目盛りを保護して問題位置を先に選び、
+          // 問題になっていない残りの「切りがいい数」をすべて数直線下に表示する
+          targetTicks = selectTargetTicks(template.ticks, protectedMajor, desiredCount, minGap);
+          const targetSet = new Set(targetTicks);
+          labelTicks = roundCandidates.filter(t => !targetSet.has(t)).sort((a, b) => a - b);
+        } else {
+          targetTicks = selectTargetTicks(template.ticks, labelTicks, desiredCount, minGap);
+        }
+
+        const labels = labelTicks.map(tick => {
+          const val = template.start + BigInt(tick) * template.step;
+          return {
+            tick,
+            value: val,
+            text: formatJapaneseNumber(val, effectiveFormat, state.settings.useComma)
+          };
+        });
+
+        const targets = targetTicks.map((tick, idx) => {
+          const val = template.start + BigInt(tick) * template.step;
+          return {
+            tick,
+            value: val,
+            label: kind === 'reading' ? KANA_LABELS[idx] : '',
+            answerText: formatJapaneseNumber(val, effectiveFormat, state.settings.useComma)
+          };
+        });
+
+        const stepText = formatJapaneseNumber(template.step, effectiveFormat, state.settings.useComma);
+        const signature = `${template.id}:${labelTicks.join(',')}:${targetTicks.join(',')}`;
+
+        return {
+          kind,
+          templateId: template.id,
+          preferFormat: template.preferFormat,
+          startVal: template.start,
+          stepVal: template.step,
+          stepText,
+          totalTicks: template.ticks,
+          effectiveFormat,
+          labels,
+          targets,
+          signature
+        };
+      }
+
+      /**
+       * 1枚分のプリントデータを生成する
+       * @param {number} sheetIndex - 0始まりのページ番号
+       * @param {boolean} isInitialFirstPage - 初回起動1枚目で元プリント構成に寄せるか
+       * @param {Set<string>} usedGlobalSigs - 複数枚間の重複回避用セット
+       */
+      function generateSingleSheet(sheetIndex, isInitialFirstPage, usedGlobalSigs) {
+        const s = state.settings;
+        const isDynamicMode = s.preset === 'custom';
+        const pool = isDynamicMode ? [] : getTemplatePool(s.preset, s.stepMode, s.fixedStep);
+        const usedIdsOnSheet = new Set();
+
+        const pickTemplate = (preferredId) => {
+          if (isDynamicMode || pool.length === 0) {
+            return generateDynamicTemplate(s.rangeMin, s.rangeMax, s.fixedStep, s.stepMode);
+          }
+          if (preferredId) {
+            const exact = pool.find(t => t.id === preferredId);
+            if (exact) {
+              usedIdsOnSheet.add(exact.id);
+              return exact;
+            }
+          }
+          const unused = pool.filter(t => !usedIdsOnSheet.has(t.id));
+          const candidatePool = unused.length > 0 ? unused : pool;
+          const chosen = pickRandom(candidatePool);
+          usedIdsOnSheet.add(chosen.id);
+          return chosen;
+        };
+
+        const createUnique = (kind, preferredId, fixedLabels) => {
+          let spec = null;
+          for (let tries = 0; tries < 25; tries++) {
+            let tpl;
+            if (isDynamicMode || pool.length === 0) {
+              const dynRange = isDynamicMode
+                ? { min: s.rangeMin, max: s.rangeMax }
+                : (PRESET_DISPLAY_RANGE[s.preset] || { min: s.rangeMin, max: s.rangeMax });
+              tpl = generateDynamicTemplate(dynRange.min, dynRange.max, s.fixedStep, s.stepMode);
+            } else if (tries === 0 && preferredId) {
+              tpl = pickTemplate(preferredId);
+            } else {
+              const unused = pool.filter(t => !usedIdsOnSheet.has(t.id));
+              tpl = pickRandom(unused.length > 0 ? unused : pool);
+            }
+            const candidate = buildNumberLineSpec(tpl, kind, (tries === 0 && !isDynamicMode) ? fixedLabels : null);
+            if (!usedGlobalSigs.has(candidate.signature) || tries === 24) {
+              usedIdsOnSheet.add(tpl.id);
+              usedGlobalSigs.add(candidate.signature);
+              spec = candidate;
+              break;
+            }
+          }
+          return spec;
+        };
+
+        const p1List = [];
+        const p2List = [];
+        const layout = s.layout;
+        const p2Count = s.p2Count;
+        const useClassicShowcase = isInitialFirstPage
+          && sheetIndex === 0
+          && s.preset === 'standard'
+          && s.fixedStep === 'auto'
+          && s.stepMode === 'normal';
+
+        // 大問1の生成（標準なら1問、大問1のみなら2問配置してA4をバランス良く活用）
+        if (layout === 'both' || layout === 'p1') {
+          const numP1 = layout === 'p1' ? 2 : 1;
+          for (let i = 0; i < numP1; i++) {
+            if (useClassicShowcase && i === 0) {
+              p1List.push(createUnique('reading', 's1', [0, 10, 20]));
+            } else {
+              p1List.push(createUnique('reading', null, null));
+            }
+          }
+        }
+
+        // 大問2の生成
+        if (layout === 'both' || layout === 'p2') {
+          const showcaseIds = ['s3', 's4', 's5', 's2', 's11'];
+          const showcaseLabels = [[0, 10], [0, 10, 20], [0, 10], [0, 10, 20], [0, 10, 20, 30]];
+          for (let i = 0; i < p2Count; i++) {
+            if (useClassicShowcase && i < showcaseIds.length) {
+              p2List.push(createUnique('blank', showcaseIds[i], showcaseLabels[i]));
+            } else {
+              p2List.push(createUnique('blank', null, null));
+            }
+          }
+        }
+
+        return { p1List, p2List };
+      }
+
+      /**
+       * 指定枚数分の全プリントデータを新規生成
+       */
+      function regenerateAllSheets(useClassicFirst = false) {
+        const count = state.settings.sheetCount;
+        const usedGlobalSigs = new Set();
+        const nextSheets = [];
+        for (let i = 0; i < count; i++) {
+          nextSheets.push(generateSingleSheet(i, useClassicFirst && i === 0, usedGlobalSigs));
+        }
+        state.sheets = nextSheets;
+      }
+
+      /**
+       * 既存データモデルの表記モード・カンマ設定のみ再フォーマットする
+       * （ランダム配置を崩さず即座に表示更新するため）
+       */
+      function refreshSheetFormats() {
+        for (const sheet of state.sheets) {
+          for (const spec of [...sheet.p1List, ...sheet.p2List]) {
+            const tpl = [...TEMPLATES.g1, ...TEMPLATES.g2, ...TEMPLATES.basic, ...TEMPLATES.standard, ...TEMPLATES.advanced].find(t => t.id === spec.templateId);
+            const eff = resolveFormatMode(tpl ? tpl.preferFormat : (spec.preferFormat || 'kanji'));
+            spec.effectiveFormat = eff;
+            spec.stepText = formatJapaneseNumber(spec.stepVal, eff, state.settings.useComma);
+            for (const lb of spec.labels) {
+              lb.text = formatJapaneseNumber(lb.value, eff, state.settings.useComma);
+            }
+            for (const tg of spec.targets) {
+              tg.answerText = formatJapaneseNumber(tg.value, eff, state.settings.useComma);
+            }
+          }
+        }
+      }
+
+      /* =================================================================
+         5. 衝突回避つき精密SVG数直線レンダラー
+         ================================================================= */
+      /**
+       * 水平区間同士が重ならないよう貪欲法で段（row=0,1,2...）を割り当てる
+       */
+      function assignNonOverlappingRows(items, minGap) {
+        const sorted = items.slice().sort((a, b) => a.centerX - b.centerX);
+        const rows = []; // rows[r] = 既に配置した要素配列
+
+        for (const item of sorted) {
+          const half = item.width / 2;
+          const left = item.clampedX - half;
+          const right = item.clampedX + half;
+          item.left = left;
+          item.right = right;
+
+          let placedRow = 0;
+          while (placedRow < 4) {
+            if (!rows[placedRow]) rows[placedRow] = [];
+            const collides = rows[placedRow].some(
+              other => !(right + minGap <= other.left || left - minGap >= other.right)
+            );
+            if (!collides) break;
+            placedRow++;
+          }
+          item.row = placedRow;
+          if (!rows[placedRow]) rows[placedRow] = [];
+          rows[placedRow].push(item);
+        }
+
+        const maxRow = sorted.reduce((m, it) => Math.max(m, it.row), 0);
+        return { items: sorted, maxRow };
+      }
+
+      /**
+       * 数直線1本分の精密SVG文字列を生成
+       * @param {Object} spec - 数直線データモデル
+       * @param {Object} opts - { showAnswers: boolean, tight: boolean }
+       */
+      function renderNumberLineSVG(spec, opts) {
+        const showAnswers = Boolean(opts && opts.showAnswers);
+        const tight = Boolean(opts && opts.tight);
+
+        const W = 740;
+        const axisL = 36;
+        const axisR = 696;
+        const axisLen = axisR - axisL;
+        const arrowEnd = 718;
+
+        const tickX = (i) => axisL + (i / spec.totalTicks) * axisLen;
+
+        // 1) 上部ターゲット（あ〜え バッジ or □ 入力枠）の座標・衝突解決
+        const isReading = spec.kind === 'reading';
+        const boxH = isReading ? 26 : (tight ? 28 : 32);
+        const answerBaseFs = 15.5;
+
+        let uniformBoxW = 86;
+        if (!isReading) {
+          const maxNeed = Math.max(
+            ...spec.targets.map(t => estimateTextWidth(t.answerText, answerBaseFs) + 20)
+          );
+          uniformBoxW = Math.min(144, Math.max(82, Math.ceil(maxNeed)));
+        }
+
+        const topItemsRaw = spec.targets.map(t => {
+          const tx = tickX(t.tick);
+          const w = isReading ? 28 : uniformBoxW;
+          const clampedX = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, tx));
+          return {
+            tick: t.tick,
+            tickX: tx,
+            centerX: tx,
+            clampedX,
+            width: w,
+            label: t.label,
+            answerText: t.answerText
+          };
+        });
+
+        const topLayout = assignNonOverlappingRows(topItemsRaw, isReading ? 8 : 6);
+        const topStemBase = isReading ? 24 : 23;
+        const topRowStep = boxH + 10;
+        const axisY = topStemBase + topLayout.maxRow * topRowStep + boxH + 12;
+
+        // 2) 下部基準ラベルの座標・衝突解決（ラベルが多い場合も1行に収まるよう自動縮小）
+        let minLabelPxGap = axisLen;
+        if (spec.labels.length >= 2) {
+          for (let i = 1; i < spec.labels.length; i++) {
+            const gap = tickX(spec.labels[i].tick) - tickX(spec.labels[i - 1].tick);
+            if (gap < minLabelPxGap) minLabelPxGap = gap;
+          }
+        }
+        let labelBaseFs = spec.labels.some(l => l.text.length >= 10) ? 13 : 15.5;
+        if (spec.labels.length >= 5) {
+          const maxEstAtBase = Math.max(...spec.labels.map(lb => estimateTextWidth(lb.text, labelBaseFs)));
+          const maxAllowedW = Math.max(24, minLabelPxGap - 11);
+          if (maxEstAtBase > maxAllowedW) {
+            labelBaseFs = Math.max(10.0, labelBaseFs * (maxAllowedW / maxEstAtBase));
+          }
+        }
+        const labelPad = spec.labels.length >= 6 ? 4 : 6;
+        const bottomItemsRaw = spec.labels.map(lb => {
+          const tx = tickX(lb.tick);
+          const estW = estimateTextWidth(lb.text, labelBaseFs) + labelPad;
+          const clampedX = Math.max(estW / 2 + 2, Math.min(W - estW / 2 - 2, tx));
+          return {
+            tick: lb.tick,
+            tickX: tx,
+            centerX: tx,
+            clampedX,
+            width: estW,
+            text: lb.text
+          };
+        });
+
+        const bottomLayout = assignNonOverlappingRows(bottomItemsRaw, spec.labels.length >= 6 ? 4 : 8);
+        const bottomRowStep = 20;
+        const bottomBaseOffset = 29;
+        const totalH = axisY + bottomBaseOffset + bottomLayout.maxRow * bottomRowStep + 10;
+
+        const parts = [];
+        parts.push(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${totalH.toFixed(1)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="数直線">`
+        );
+
+        // --- 背景レイヤー：引き出し線（箱の背面に描き、文字を遮らない） ---
+        for (const it of topLayout.items) {
+          const boxBottom = axisY - topStemBase - it.row * topRowStep;
+          const arrowTipY = axisY - 12;
+          if (Math.abs(it.clampedX - it.tickX) < 1 && it.row === 0) {
+            parts.push(
+              `<line x1="${it.tickX.toFixed(1)}" y1="${boxBottom.toFixed(1)}" x2="${it.tickX.toFixed(1)}" y2="${arrowTipY.toFixed(1)}" stroke="#111827" stroke-width="1.4"/>`
+            );
+          } else {
+            // 段差または端クランプ時は直角のすっきりしたエルボー引き出し線を描画
+            const elbowY = Math.min(boxBottom + 6, axisY - 15);
+            parts.push(
+              `<path d="M ${it.tickX.toFixed(1)},${arrowTipY.toFixed(1)} L ${it.tickX.toFixed(1)},${elbowY.toFixed(1)} L ${it.clampedX.toFixed(1)},${elbowY.toFixed(1)} L ${it.clampedX.toFixed(1)},${boxBottom.toFixed(1)}" fill="none" stroke="#374151" stroke-width="1.25" stroke-linejoin="round"/>`
+            );
+          }
+          // 矢じり（精密な三角形）
+          parts.push(
+            `<polygon points="${it.tickX.toFixed(1)},${(axisY - 10.5).toFixed(1)} ${(it.tickX - 3.6).toFixed(1)},${(axisY - 17.5).toFixed(1)} ${(it.tickX + 3.6).toFixed(1)},${(axisY - 17.5).toFixed(1)}" fill="#111827"/>`
+          );
+        }
+
+        // --- 下部ラベルの延長線（2段目に逃がした場合のみ） ---
+        for (const lb of bottomLayout.items) {
+          if (lb.row > 0) {
+            const textY = axisY + bottomBaseOffset + lb.row * bottomRowStep;
+            parts.push(
+              `<line x1="${lb.tickX.toFixed(1)}" y1="${(axisY + 11).toFixed(1)}" x2="${lb.tickX.toFixed(1)}" y2="${(textY - 13).toFixed(1)}" stroke="#6b7280" stroke-width="1" stroke-dasharray="2,2"/>`
+            );
+          }
+        }
+
+        // --- 数直線の主軸と右端矢印 ---
+        const lineStart = axisL - 14;
+        parts.push(
+          `<line x1="${lineStart}" y1="${axisY}" x2="${arrowEnd - 6}" y2="${axisY}" stroke="#111827" stroke-width="1.9" stroke-linecap="round"/>`
+        );
+        parts.push(
+          `<polygon points="${arrowEnd},${axisY} ${arrowEnd - 9},${axisY - 4.8} ${arrowEnd - 9},${axisY + 4.8}" fill="#111827"/>`
+        );
+
+        // --- 目盛りの3段階描画（絶対値÷1目盛りで正確な位取りを判定） ---
+        for (let i = 0; i <= spec.totalTicks; i++) {
+          const x = tickX(i);
+          const absVal = spec.startVal + BigInt(i) * spec.stepVal;
+          // BigInt剰余（常に0以上の剰余に正規化）
+          const unitIdx = absVal / spec.stepVal;
+          const mod10 = ((unitIdx % 10n) + 10n) % 10n;
+          const mod5 = ((unitIdx % 5n) + 5n) % 5n;
+
+          let halfH = 4.8;
+          let sw = 1.0;
+          if (mod10 === 0n) {
+            halfH = 10.2;
+            sw = 2.15;
+          } else if (mod5 === 0n) {
+            halfH = 7.4;
+            sw = 1.45;
+          }
+
+          parts.push(
+            `<line x1="${x.toFixed(1)}" y1="${(axisY - halfH).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(axisY + halfH).toFixed(1)}" stroke="#111827" stroke-width="${sw}"/>`
+          );
+        }
+
+        // --- 下部基準値テキスト（白ハローで視認性確保） ---
+        for (const lb of bottomLayout.items) {
+          const textY = axisY + bottomBaseOffset + lb.row * bottomRowStep;
+          const est = estimateTextWidth(lb.text, labelBaseFs);
+          const maxLabelW = 148;
+          const fs = est > maxLabelW ? Math.max(9.5, labelBaseFs * (maxLabelW / est)) : labelBaseFs;
+          parts.push(
+            `<text x="${lb.clampedX.toFixed(1)}" y="${textY.toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="600" fill="#111827" stroke="#ffffff" stroke-width="3.5" paint-order="stroke" font-family="inherit">${escapeHtml(lb.text)}</text>`
+          );
+        }
+
+        // --- 上部ターゲット描画（あ〜え丸囲み or □空欄枠＋解答赤文字） ---
+        for (const it of topLayout.items) {
+          const boxBottom = axisY - topStemBase - it.row * topRowStep;
+          const boxTop = boxBottom - boxH;
+          const centerY = boxTop + boxH / 2;
+
+          if (isReading) {
+            parts.push(
+              `<circle cx="${it.clampedX.toFixed(1)}" cy="${centerY.toFixed(1)}" r="13.2" fill="#ffffff" stroke="#111827" stroke-width="1.6"/>`
+            );
+            parts.push(
+              `<text x="${it.clampedX.toFixed(1)}" y="${(centerY + 5.2).toFixed(1)}" text-anchor="middle" font-size="14.5" font-weight="700" fill="#111827" font-family="inherit">${escapeHtml(it.label)}</text>`
+            );
+          } else {
+            const boxX = it.clampedX - it.width / 2;
+            parts.push(
+              `<rect x="${boxX.toFixed(1)}" y="${boxTop.toFixed(1)}" width="${it.width.toFixed(1)}" height="${boxH.toFixed(1)}" rx="3.5" ry="3.5" fill="#ffffff" stroke="#111827" stroke-width="1.5"/>`
+            );
+            if (showAnswers) {
+              const est = estimateTextWidth(it.answerText, answerBaseFs);
+              const maxInner = it.width - 10;
+              const fs = est > maxInner ? Math.max(9.2, answerBaseFs * (maxInner / est)) : answerBaseFs;
+              parts.push(
+                `<text x="${it.clampedX.toFixed(1)}" y="${(centerY + fs * 0.36).toFixed(1)}" text-anchor="middle" font-size="${fs.toFixed(1)}" font-weight="700" fill="#dc2626" font-family="inherit">${escapeHtml(it.answerText)}</text>`
+              );
+            }
+          }
+        }
+
+        parts.push('</svg>');
+        return parts.join('');
+      }
+
+      /* =================================================================
+         6. プリント1ページ（HTML）組み立て
+         ================================================================= */
+      function buildPrintPageHTML(sheet, sheetIndex, isAnswerSheet) {
+        const s = state.settings;
+        const r = s.useRuby;
+        const num = sheetIndex + 1;
+        const isTight = s.layout === 'both' && s.p2Count >= 5;
+
+        const unitHtml = decorateHeaderText(s.unitName || '大きな数', r);
+        const titleBaseHtml = decorateHeaderText(s.mainTitle || '数直線を使って', r);
+        const titleSuffix = s.autoNumber ? ` (${num})` : '';
+
+        // 解答文字のサイズ調整（長い桁数でも括弧内にはみ出さないように）
+        const valCls = (txt) => (txt.length >= 9 ? 'ans-value ans-sm' : 'ans-value');
+
+        // ヘッダー右側（日付・点数・記名欄）
+        let rightHeaderHtml = '';
+        if (s.showDateScore || s.showNameBox) {
+          rightHeaderHtml += '<div class="sheet-header-right">';
+          if (s.showDateScore) {
+            rightHeaderHtml += `
+              <div class="sheet-date-score">
+                <span class="date-box">
+                  <span class="date-blank"></span>${rb('月', 'がつ', r)}
+                  <span class="date-blank"></span>${rb('日', 'にち', r)}
+                </span>
+                <span class="score-box">
+                  <span>${rb('点', 'てん', r)}</span>
+                  <span class="score-slash">／100</span>
+                </span>
+              </div>
+            `;
+          }
+          if (s.showNameBox) {
+            rightHeaderHtml += `
+              <div class="sheet-name-box">
+                <span class="name-slot-sm"></span>${rb('年', 'ねん', r)}
+                <span class="name-slot-sm"></span>${rb('組', 'くみ', r)}
+                <span>${rb('名', 'な', r)}${rb('前', 'まえ', r)}</span>
+                <span class="name-slot-lg"></span>
+              </div>
+            `;
+          }
+          rightHeaderHtml += '</div>';
+        }
+
+        // 本文組み立て
+        let bodyHtml = '';
+
+        // --- 大問1：読み取り問題 ---
+        if (s.layout === 'both' || s.layout === 'p1') {
+          const isP1Only = s.layout === 'p1';
+          const p1Header = `
+            <div class="daimon-heading">
+              <span class="daimon-num">1</span>
+              <span>${rb('下', 'した', r)}の${rb('数直線', 'すうちょくせん', r)}を${rb('見', 'み', r)}て${rb('答', 'こた', r)}えましょう。</span>
+            </div>
+          `;
+
+          if (!isP1Only && sheet.p1List[0]) {
+            const spec = sheet.p1List[0];
+            bodyHtml += `
+              <section class="daimon-section">
+                ${p1Header}
+                <div class="p1-box">
+                  <div class="svg-holder">
+                    ${renderNumberLineSVG(spec, { showAnswers: isAnswerSheet, tight: isTight })}
+                  </div>
+                  <div class="p1-subqs">
+                    <div class="subq-row">
+                      <div class="subq-text">
+                        <span class="subq-num">(1)</span>
+                        <span>${rb('一番', 'いちばん', r)}${rb('小', 'ちい', r)}さい${rb('目', 'め', r)}もりは、いくつを${rb('表', 'あらわ', r)}していますか。</span>
+                      </div>
+                      <span class="ans-paren">
+                        <span class="${valCls(spec.stepText)}">${isAnswerSheet ? escapeHtml(spec.stepText) : ''}</span>
+                      </span>
+                    </div>
+                    <div class="subq-row" style="flex-direction:column;align-items:stretch;gap:1.8mm;">
+                      <div class="subq-text">
+                        <span class="subq-num">(2)</span>
+                        <span>あ〜えの${rb('目', 'め', r)}もりが${rb('表', 'あらわ', r)}す${rb('数', 'かず', r)}を${rb('書', 'か', r)}きましょう。</span>
+                      </div>
+                      <div class="p1-grid-answers">
+                        ${spec.targets.map(t => `
+                          <div class="p1-grid-item">
+                            <span class="kana-badge">${escapeHtml(t.label)}</span>
+                            <span class="ans-paren">
+                              <span class="${valCls(t.answerText)}">${isAnswerSheet ? escapeHtml(t.answerText) : ''}</span>
+                            </span>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            `;
+          } else {
+            // 大問1のみモード：2セットをゆとりあるレイアウトで配置
+            bodyHtml += `<section class="daimon-section p1-only-section">`;
+            sheet.p1List.forEach((spec, idx) => {
+              bodyHtml += `
+                <div style="display:flex;flex-direction:column;gap:3mm;">
+                  <div class="daimon-heading">
+                    <span class="daimon-num">${idx + 1}</span>
+                    <span>${rb('下', 'した', r)}の${rb('数直線', 'すうちょくせん', r)}を${rb('見', 'み', r)}て${rb('答', 'こた', r)}えましょう。</span>
+                  </div>
+                  <div class="p1-only-item">
+                    <div class="svg-holder">
+                      ${renderNumberLineSVG(spec, { showAnswers: isAnswerSheet, tight: false })}
+                    </div>
+                    <div class="p1-subqs" style="gap:4.5mm;">
+                      <div class="subq-row">
+                        <div class="subq-text">
+                          <span class="subq-num">(1)</span>
+                          <span>${rb('一番', 'いちばん', r)}${rb('小', 'ちい', r)}さい${rb('目', 'め', r)}もりは、いくつを${rb('表', 'あらわ', r)}していますか。</span>
+                        </div>
+                        <span class="ans-paren" style="min-width:48mm;">
+                          <span class="${valCls(spec.stepText)}">${isAnswerSheet ? escapeHtml(spec.stepText) : ''}</span>
+                        </span>
+                      </div>
+                      <div class="subq-row" style="flex-direction:column;align-items:stretch;gap:3mm;">
+                        <div class="subq-text">
+                          <span class="subq-num">(2)</span>
+                          <span>あ〜えの${rb('目', 'め', r)}もりが${rb('表', 'あらわ', r)}す${rb('数', 'かず', r)}を${rb('書', 'か', r)}きましょう。</span>
+                        </div>
+                        <div class="p1-grid-answers" style="gap:4mm 12mm;">
+                          ${spec.targets.map(t => `
+                            <div class="p1-grid-item">
+                              <span class="kana-badge">${escapeHtml(t.label)}</span>
+                              <span class="ans-paren" style="height:11mm;">
+                                <span class="${valCls(t.answerText)}">${isAnswerSheet ? escapeHtml(t.answerText) : ''}</span>
+                              </span>
+                            </div>
+                          `).join('')}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            });
+            bodyHtml += `</section>`;
+          }
+        }
+
+        // --- 大問2：空欄補充問題 ---
+        if (s.layout === 'both' || s.layout === 'p2') {
+          const daimonNo = s.layout === 'p2' ? '1' : '2';
+          bodyHtml += `
+            <section class="daimon-section p2-section">
+              <div class="daimon-heading">
+                <span class="daimon-num">${daimonNo}</span>
+                <span><span class="blank-square-inline" aria-hidden="true"></span>にあてはまる${rb('数', 'かず', r)}を${rb('書', 'か', r)}きましょう。</span>
+              </div>
+              <div class="p2-list">
+                ${sheet.p2List.map((spec, idx) => `
+                  <div class="p2-item">
+                    <div class="p2-item-num">(${idx + 1})</div>
+                    <div class="p2-item-svg">
+                      ${renderNumberLineSVG(spec, { showAnswers: isAnswerSheet, tight: isTight })}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </section>
+          `;
+        }
+
+        const footerLeft = escapeHtml(s.footerText || '');
+        const footerRight = `${num} / ${s.sheetCount}${isAnswerSheet ? '（解答）' : ''}`;
+
+        return `
+          <article class="print-page${isTight ? ' density-tight' : ''}">
+            <header class="sheet-header">
+              <div class="sheet-header-left">
+                <div class="sheet-unit-row">
+                  <span class="sheet-unit-badge">${unitHtml}</span>
+                  ${isAnswerSheet ? '<span class="sheet-ans-stamp">解答</span>' : ''}
+                </div>
+                <h2 class="sheet-main-title">${titleBaseHtml}${escapeHtml(titleSuffix)}</h2>
+              </div>
+              ${rightHeaderHtml}
+            </header>
+            <div class="sheet-body">
+              ${bodyHtml}
+            </div>
+            <footer class="sheet-footer">
+              <span>${footerLeft}</span>
+              <span class="sheet-footer-right">${escapeHtml(footerRight)}</span>
+            </footer>
+          </article>
+        `;
+      }
+
+      /* =================================================================
+         7. 画面レンダリング・ズーム制御・自動スケーリング
+         ================================================================= */
+      function renderAllOutputs() {
+        document.body.dataset.theme = state.settings.theme;
+        syncControlsFromState();
+        renderMiniPreview();
+        renderPreviewSheets();
+        updateSummaryText();
+      }
+
+      function renderMiniPreview() {
+        const frame = document.getElementById('miniA4Frame');
+        const box = document.getElementById('miniA4Box');
+        const inner = document.getElementById('miniA4Inner');
+        if (!frame || !box || !inner || !state.sheets[0]) return;
+
+        inner.innerHTML = buildPrintPageHTML(state.sheets[0], 0, false);
+
+        // フレーム内に収まる正確な縮小率を算出
+        const availW = Math.max(120, frame.clientWidth - 20);
+        const availH = Math.max(160, frame.clientHeight - 20);
+        const scale = Math.min(availW / A4_WIDTH_PX, availH / A4_HEIGHT_PX);
+
+        box.style.width = `${Math.floor(A4_WIDTH_PX * scale)}px`;
+        box.style.height = `${Math.floor(A4_HEIGHT_PX * scale)}px`;
+        inner.style.transform = `scale(${scale})`;
+      }
+
+      function getRenderedPageList() {
+        const list = [];
+        const mode = state.previewMode;
+        if (mode === 'problem' || mode === 'both') {
+          state.sheets.forEach((sheet, idx) => list.push({ sheet, idx, isAnswer: false }));
+        }
+        if (mode === 'answer' || mode === 'both') {
+          state.sheets.forEach((sheet, idx) => list.push({ sheet, idx, isAnswer: true }));
+        }
+        return list;
+      }
+
+      function renderPreviewSheets() {
+        const container = document.getElementById('previewScroll');
+        if (!container) return;
+
+        const pages = getRenderedPageList();
+        const zoom = state.zoom;
+        const slotW = A4_WIDTH_PX * zoom;
+        const slotH = A4_HEIGHT_PX * zoom;
+
+        container.innerHTML = pages.map(p => {
+          const num = p.idx + 1;
+          const total = state.sheets.length;
+          const pageHtml = buildPrintPageHTML(p.sheet, p.idx, p.isAnswer);
+          const tagHtml = p.isAnswer
+            ? `<span class="page-tag page-tag-ans">解答 ${num} / ${total}</span>`
+            : `<span class="page-tag">問題 ${num} / ${total}</span>`;
+
+          return `
+            <div class="page-wrapper" data-sheet-idx="${p.idx}">
+              <div class="page-meta-bar">
+                <div class="page-meta-left">${tagHtml}</div>
+                <button type="button" class="page-reroll-btn" data-reroll-idx="${p.idx}">
+                  <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                  <span>このページだけ再抽選</span>
+                </button>
+              </div>
+              <div class="page-slot" style="width:${slotW.toFixed(1)}px;height:${slotH.toFixed(1)}px;">
+                ${pageHtml}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // 各ページのtransform倍率のみを画面用に適用（@media printでは無効化）
+        container.querySelectorAll('.print-page').forEach(el => {
+          el.style.transform = `scale(${zoom})`;
+        });
+
+        document.getElementById('zoomValText').textContent = `${Math.round(zoom * 100)}%`;
+        document.getElementById('previewCountChip').textContent = `合計 ${pages.length} ページ`;
+      }
+
+      function applyPreviewZoom(newZoom) {
+        state.zoom = Math.min(1.5, Math.max(0.5, Math.round(newZoom * 100) / 100));
+        const container = document.getElementById('previewScroll');
+        if (!container) return;
+
+        const slotW = A4_WIDTH_PX * state.zoom;
+        const slotH = A4_HEIGHT_PX * state.zoom;
+        container.querySelectorAll('.page-slot').forEach(slot => {
+          slot.style.width = `${slotW.toFixed(1)}px`;
+          slot.style.height = `${slotH.toFixed(1)}px`;
+        });
+        container.querySelectorAll('.print-page').forEach(page => {
+          page.style.transform = `scale(${state.zoom})`;
+        });
+        document.getElementById('zoomValText').textContent = `${Math.round(state.zoom * 100)}%`;
+      }
+
+      function fitZoomToWidth() {
+        const scroll = document.getElementById('previewScroll');
+        if (!scroll) return;
+        const availW = Math.max(300, scroll.clientWidth - 48);
+        const fit = availW / A4_WIDTH_PX;
+        applyPreviewZoom(fit);
+      }
+
+      /**
+       * タブ1（作成設定）：端末サイズに合わせて設定ステージ全体を自動スケーリング
+       */
+      function fitSettingsStage() {
+        const viewport = document.getElementById('settingsView');
+        const stage = document.getElementById('settingsStage');
+        if (!viewport || !stage) return;
+
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+
+        // 極端に狭いスマホ画面のみ縦スクロール可能なカード1列フォールバックへ切替
+        if (vw <= 680 || (vw < 780 && vh > vw)) {
+          document.body.classList.add('mobile-fallback');
+          stage.style.transform = 'none';
+          requestAnimationFrame(renderMiniPreview);
+          return;
+        }
+
+        document.body.classList.remove('mobile-fallback');
+        const availW = Math.max(320, viewport.clientWidth - 16);
+        const availH = Math.max(240, viewport.clientHeight - 16);
+        const scale = Math.min(availW / STAGE_BASE_W, availH / STAGE_BASE_H, 1.32);
+
+        stage.style.transform = `scale(${scale.toFixed(4)})`;
+        requestAnimationFrame(renderMiniPreview);
+      }
+
+      function updateSummaryText() {
+        const s = state.settings;
+        const pCount = s.sheetCount;
+        const aCount = s.includeAnswers ? s.sheetCount : 0;
+        const total = pCount + aCount;
+        const stepLabel = s.fixedStep === 'auto' ? '' : `・1目盛り${s.fixedStep}`;
+        document.getElementById('summaryTotalPages').textContent = `${total}ページ`;
+        document.getElementById('summaryBreakdown').textContent = s.includeAnswers
+          ? `問題 ${pCount}枚 ＋ 解答 ${aCount}枚`
+          : `問題 ${pCount}枚のみ`;
+        const layoutDesc = s.layout === 'p1' ? '大問1のみ' : `${s.p2Count}問`;
+        document.getElementById('summaryPresetLabel').textContent = `${PRESET_LABEL_MAP[s.preset]}・${layoutDesc}${stepLabel}`;
+        document.getElementById('topbarSummaryPill').textContent = `${pCount}枚・${PRESET_LABEL_MAP[s.preset]}${stepLabel}`;
+
+        // 億・兆＋算用数字のときだけ案内バナー表示
+        const showBanner = s.formatMode === 'digits' && (s.preset === 'advanced' || s.preset === 'mix');
+        document.getElementById('digitsHintBanner').classList.toggle('visible', showBanner);
+      }
+
+      function syncControlsFromState() {
+        const s = state.settings;
+        document.getElementById('sheetCountInput').value = s.sheetCount;
+        document.getElementById('sheetCountRange').value = s.sheetCount;
+        document.getElementById('useCommaToggle').checked = s.useComma;
+        document.getElementById('includeAnswersToggle').checked = s.includeAnswers;
+        document.getElementById('useRubyToggle').checked = s.useRuby;
+        document.getElementById('autoNumberToggle').checked = s.autoNumber;
+        document.getElementById('showNameBoxToggle').checked = s.showNameBox;
+        document.getElementById('showDateScoreToggle').checked = s.showDateScore;
+        document.getElementById('unitNameInput').value = s.unitName;
+        document.getElementById('mainTitleInput').value = s.mainTitle;
+        document.getElementById('footerTextInput').value = s.footerText;
+
+        // 数の範囲入力と状態表示を同期
+        const minBig = parseBigIntSafe(s.rangeMin, 0n);
+        const maxBig = parseBigIntSafe(s.rangeMax, 100n);
+        document.getElementById('rangeMinInput').value = minBig.toString();
+        document.getElementById('rangeMaxInput').value = maxBig.toString();
+        document.getElementById('rangeDetailBox').classList.toggle('is-custom', s.preset === 'custom');
+        document.getElementById('rangeActiveHint').textContent = s.preset === 'custom'
+          ? `自由指定中（${formatRangeShort(minBig)}〜${formatRangeShort(maxBig)}）`
+          : `${PRESET_LABEL_MAP[s.preset]}プリセット中`;
+
+        document.querySelectorAll('#quickRangeGroup .quick-chip').forEach(btn => {
+          const isMatch = s.preset === 'custom'
+            && btn.dataset.rmin === minBig.toString()
+            && btn.dataset.rmax === maxBig.toString();
+          btn.classList.toggle('active', isMatch);
+        });
+
+        const statusEl = document.getElementById('rangeStatusMsg');
+        if (s.fixedStep !== 'auto') {
+          const stepBig = BigInt(s.fixedStep);
+          const ticksAvailable = maxBig > minBig ? Number((maxBig - minBig) / stepBig) : 0;
+          if (s.preset === 'custom') {
+            statusEl.textContent = ticksAvailable >= 20
+              ? `1目盛り ${s.fixedStep} で「${formatRangeShort(minBig)}〜${formatRangeShort(maxBig)}」内から20目盛りずつ出題します。`
+              : `1目盛り ${s.fixedStep}・${Math.max(5, ticksAvailable)}目盛りの数直線として出題します。`;
+          } else {
+            statusEl.textContent = `${PRESET_LABEL_MAP[s.preset]}の中から「1目盛り ${s.fixedStep}」の問題だけを出題します。`;
+          }
+        } else {
+          statusEl.textContent = s.preset === 'custom'
+            ? `「${formatRangeShort(minBig)}〜${formatRangeShort(maxBig)}」の範囲に合う刻み幅を自動で選びます。`
+            : '※ 入力やボタン選択で、その範囲内の数直線を自動生成します。';
+        }
+
+        document.querySelectorAll('#presetGroup .preset-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.preset === s.preset);
+        });
+        document.querySelectorAll('#layoutGroup .seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.layout === s.layout);
+        });
+        document.querySelectorAll('#p2CountGroup .seg-btn').forEach(btn => {
+          const val = Number(btn.dataset.p2count);
+          btn.classList.toggle('active', val === s.p2Count);
+          btn.disabled = s.layout === 'p1';
+          btn.style.opacity = s.layout === 'p1' ? '0.45' : '1';
+        });
+        document.getElementById('p2CountHint').textContent = s.layout === 'p1'
+          ? '大問1のみ選択中'
+          : (s.p2Count === 4 ? '4問（元プリント準拠）' : `${s.p2Count}問`);
+
+        // 1目盛りの大きさ固定ボタン同期
+        document.querySelectorAll('#fixedStepGroup .seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.fixedstep === s.fixedStep);
+        });
+        document.getElementById('fixedStepHint').textContent = s.fixedStep === 'auto'
+          ? 'おまかせ（範囲に連動）'
+          : `1目盛り = ${s.fixedStep} に固定`;
+        document.getElementById('stepModeHint').textContent = s.fixedStep === 'auto'
+          ? ''
+          : '開始位置・ラベル傾向に適用';
+
+        document.querySelectorAll('#stepModeGroup .seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.stepmode === s.stepMode);
+        });
+        document.querySelectorAll('#labelModeGroup .seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.labelmode === s.labelMode);
+        });
+        const labelModeHintMap = {
+          standard: '教科書準拠（2〜3箇所）',
+          major: '10目盛りごとを全表示',
+          round: '10・300・5万等を全表示'
+        };
+        document.getElementById('labelModeHint').textContent = labelModeHintMap[s.labelMode] || '';
+        document.querySelectorAll('#formatModeGroup .seg-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.format === s.formatMode);
+        });
+        document.querySelectorAll('#themeGroup .theme-chip').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.themeChoice === s.theme);
+        });
+        document.querySelectorAll('.tb-seg-btn[data-viewmode]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.viewmode === state.previewMode);
+        });
+      }
+
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        document.body.dataset.tab = tabName;
+        document.getElementById('tabSettingsBtn').classList.toggle('active', tabName === 'settings');
+        document.getElementById('tabPreviewBtn').classList.toggle('active', tabName === 'preview');
+
+        if (tabName === 'settings') {
+          requestAnimationFrame(fitSettingsStage);
+        } else {
+          renderPreviewSheets();
+          requestAnimationFrame(() => {
+            // 初回やウィンドウが狭いときは幅フィット
+            const scroll = document.getElementById('previewScroll');
+            if (scroll && A4_WIDTH_PX * state.zoom > scroll.clientWidth - 24) {
+              fitZoomToWidth();
+            }
+          });
+        }
+      }
+
+      /* =================================================================
+         8. 設定保存・復元（localStorage 例外安全対応）
+         ================================================================= */
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...DEFAULT_SETTINGS };
+          const parsed = JSON.parse(raw);
+          return {
+            ...DEFAULT_SETTINGS,
+            ...parsed,
+            fixedStep: parsed.fixedStep !== undefined ? String(parsed.fixedStep) : DEFAULT_SETTINGS.fixedStep,
+            rangeMin: parsed.rangeMin !== undefined ? String(parsed.rangeMin) : DEFAULT_SETTINGS.rangeMin,
+            rangeMax: parsed.rangeMax !== undefined ? String(parsed.rangeMax) : DEFAULT_SETTINGS.rangeMax,
+            labelMode: ['standard', 'major', 'round'].includes(parsed.labelMode) ? parsed.labelMode : DEFAULT_SETTINGS.labelMode,
+            sheetCount: Math.min(20, Math.max(1, Number(parsed.sheetCount) || DEFAULT_SETTINGS.sheetCount)),
+            p2Count: Math.min(5, Math.max(2, Number(parsed.p2Count) || DEFAULT_SETTINGS.p2Count))
+          };
+        } catch (err) {
+          console.warn('localStorage読み込みスキップ:', err);
+          return { ...DEFAULT_SETTINGS };
+        }
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.settings));
+        } catch (err) {
+          console.warn('localStorage保存スキップ:', err);
+        }
+      }
+
+      /* =================================================================
+         9. トースト通知
+         ================================================================= */
+      function showToast(message) {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const el = document.createElement('div');
+        el.className = 'toast';
+        el.innerHTML = `<span class="toast-dot"></span><span>${escapeHtml(message)}</span>`;
+        container.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('show'));
+        setTimeout(() => {
+          el.classList.remove('show');
+          setTimeout(() => el.remove(), 220);
+        }, 2300);
+      }
+
+      /* =================================================================
+         10. イベントリスナー登録
+         ================================================================= */
+      function setSheetCount(val) {
+        const clamped = Math.min(20, Math.max(1, parseInt(val, 10) || 1));
+        if (clamped === state.settings.sheetCount) return;
+        const oldLen = state.sheets.length;
+        state.settings.sheetCount = clamped;
+        saveSettings();
+
+        // 既存ページを温存しつつ増減分のみ調整
+        if (clamped > oldLen) {
+          const used = new Set();
+          state.sheets.forEach(sh => [...sh.p1List, ...sh.p2List].forEach(sp => used.add(sp.signature)));
+          for (let i = oldLen; i < clamped; i++) {
+            state.sheets.push(generateSingleSheet(i, false, used));
+          }
+        } else if (clamped < oldLen) {
+          state.sheets = state.sheets.slice(0, clamped);
+        }
+        renderAllOutputs();
+      }
+
+      function bindEvents() {
+        // タブ切替
+        document.querySelectorAll('[data-switch-tab]').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.switchTab));
+        });
+        document.getElementById('goPreviewBtn').addEventListener('click', () => switchTab('preview'));
+        document.getElementById('backToSettingsBtn').addEventListener('click', () => switchTab('settings'));
+
+        // 枚数コントロール
+        document.getElementById('sheetMinusBtn').addEventListener('click', () => setSheetCount(state.settings.sheetCount - 1));
+        document.getElementById('sheetPlusBtn').addEventListener('click', () => setSheetCount(state.settings.sheetCount + 1));
+        document.getElementById('sheetCountRange').addEventListener('input', (e) => setSheetCount(e.target.value));
+        document.getElementById('sheetCountInput').addEventListener('change', (e) => setSheetCount(e.target.value));
+
+        // 難易度プリセット
+        document.getElementById('presetGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('.preset-btn');
+          if (!btn) return;
+          const nextPreset = btn.dataset.preset;
+          state.settings.preset = nextPreset;
+
+          if (PRESET_DISPLAY_RANGE[nextPreset]) {
+            state.settings.rangeMin = PRESET_DISPLAY_RANGE[nextPreset].min;
+            state.settings.rangeMax = PRESET_DISPLAY_RANGE[nextPreset].max;
+            // 選んだプリセットで扱えない固定刻み幅が選ばれていた場合はおまかせに安全リセット
+            if (state.settings.fixedStep !== 'auto') {
+              const pool = getTemplatePool(nextPreset, state.settings.stepMode, state.settings.fixedStep);
+              if (pool.length === 0) {
+                state.settings.fixedStep = 'auto';
+                showToast(`${PRESET_LABEL_MAP[nextPreset]}に合わせて1目盛りを「おまかせ」に調整しました`);
+              }
+            }
+          }
+          saveSettings();
+          regenerateAllSheets(state.settings.preset === 'standard' && state.settings.fixedStep === 'auto');
+          renderAllOutputs();
+        });
+
+        // カスタム範囲の適用ヘルパー（入力欄／クイックチップ共通）
+        const applyCustomRange = (rawMin, rawMax, notifyText) => {
+          let minVal = parseBigIntSafe(rawMin, 0n);
+          let maxVal = parseBigIntSafe(rawMax, 100n);
+          if (maxVal <= minVal) {
+            const bump = state.settings.fixedStep !== 'auto' ? BigInt(state.settings.fixedStep) * 10n : 20n;
+            maxVal = minVal + bump;
+            showToast('最大値は最小値より大きく自動補正しました');
+          }
+          state.settings.preset = 'custom';
+          state.settings.rangeMin = minVal.toString();
+          state.settings.rangeMax = maxVal.toString();
+
+          // 固定の1目盛りが範囲に対して大きすぎる場合は自動で「おまかせ」に調整
+          if (state.settings.fixedStep !== 'auto') {
+            const stepBig = BigInt(state.settings.fixedStep);
+            if (maxVal - minVal < stepBig * 5n) {
+              state.settings.fixedStep = 'auto';
+              showToast('範囲に合わせて1目盛りを「おまかせ」に調整しました');
+            }
+          }
+
+          saveSettings();
+          regenerateAllSheets(false);
+          renderAllOutputs();
+          if (notifyText) showToast(notifyText);
+        };
+
+        document.getElementById('rangeMinInput').addEventListener('change', (e) => {
+          applyCustomRange(e.target.value, document.getElementById('rangeMaxInput').value);
+        });
+        document.getElementById('rangeMaxInput').addEventListener('change', (e) => {
+          applyCustomRange(document.getElementById('rangeMinInput').value, e.target.value);
+        });
+
+        document.getElementById('quickRangeGroup').addEventListener('click', (e) => {
+          const chip = e.target.closest('.quick-chip');
+          if (!chip) return;
+          applyCustomRange(chip.dataset.rmin, chip.dataset.rmax);
+        });
+
+        // 1目盛りの大きさ（固定指定）
+        document.getElementById('fixedStepGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('.seg-btn');
+          if (!btn) return;
+          const nextStep = btn.dataset.fixedstep;
+          state.settings.fixedStep = nextStep;
+
+          if (nextStep !== 'auto') {
+            const stepBig = BigInt(nextStep);
+            if (state.settings.preset === 'custom') {
+              const curMin = parseBigIntSafe(state.settings.rangeMin, 0n);
+              const curMax = parseBigIntSafe(state.settings.rangeMax, 100n);
+              if (curMax - curMin < stepBig * 5n) {
+                const newMax = curMin + stepBig * 20n;
+                state.settings.rangeMax = newMax.toString();
+                showToast(`1目盛り ${nextStep} に合わせて最大値を ${formatRangeShort(newMax)} に調整しました`);
+              }
+            } else {
+              // 現在のプリセットに該当刻みが無い場合はカスタム範囲へ自動切替
+              const matched = getTemplatePool(state.settings.preset, state.settings.stepMode, nextStep);
+              if (matched.length === 0) {
+                const rec = STEP_RECOMMENDED_RANGE[nextStep] || { min: 0n, max: stepBig * 20n };
+                state.settings.preset = 'custom';
+                state.settings.rangeMin = rec.min.toString();
+                state.settings.rangeMax = rec.max.toString();
+                showToast(`1目盛り ${nextStep} 用に範囲を ${formatRangeShort(rec.min)}〜${formatRangeShort(rec.max)} に切り替えました`);
+              }
+            }
+          }
+
+          saveSettings();
+          regenerateAllSheets(false);
+          renderAllOutputs();
+        });
+
+        // 出題構成
+        document.getElementById('layoutGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('.seg-btn');
+          if (!btn) return;
+          state.settings.layout = btn.dataset.layout;
+          saveSettings();
+          regenerateAllSheets(true);
+          renderAllOutputs();
+        });
+
+        // 大問2の問題数
+        document.getElementById('p2CountGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('.seg-btn');
+          if (!btn || btn.disabled) return;
+          state.settings.p2Count = Number(btn.dataset.p2count);
+          saveSettings();
+          regenerateAllSheets(false);
+          renderAllOutputs();
+        });
+
+        // 刻み幅の傾向
+        document.getElementById('stepModeGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('.seg-btn');
+          if (!btn) return;
+          state.settings.stepMode = btn.dataset.stepmode;
+          saveSettings();
+          regenerateAllSheets(false);
+          renderAllOutputs();
+        });
+
+        // 目盛り下の数字の表示モード（標準／大目盛り／切りがいい数）
+        document.getElementById('labelModeGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('.seg-btn');
+          if (!btn) return;
+          state.settings.labelMode = btn.dataset.labelmode;
+          saveSettings();
+          regenerateAllSheets(state.settings.labelMode === 'standard' && state.settings.preset === 'standard' && state.settings.fixedStep === 'auto');
+          renderAllOutputs();
+        });
+
+        // 数値表記スタイル
+        document.getElementById('formatModeGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('.seg-btn');
+          if (!btn) return;
+          state.settings.formatMode = btn.dataset.format;
+          saveSettings();
+          refreshSheetFormats();
+          renderAllOutputs();
+        });
+
+        // テーマ選択
+        document.getElementById('themeGroup').addEventListener('click', (e) => {
+          const btn = e.target.closest('.theme-chip');
+          if (!btn) return;
+          state.settings.theme = btn.dataset.themeChoice;
+          saveSettings();
+          renderAllOutputs();
+        });
+
+        // 各種トグル
+        document.getElementById('useCommaToggle').addEventListener('change', (e) => {
+          state.settings.useComma = e.target.checked;
+          saveSettings();
+          refreshSheetFormats();
+          renderAllOutputs();
+        });
+
+        document.getElementById('includeAnswersToggle').addEventListener('change', (e) => {
+          state.settings.includeAnswers = e.target.checked;
+          state.previewMode = e.target.checked ? 'both' : 'problem';
+          saveSettings();
+          renderAllOutputs();
+        });
+
+        document.getElementById('useRubyToggle').addEventListener('change', (e) => {
+          state.settings.useRuby = e.target.checked;
+          saveSettings();
+          renderAllOutputs();
+        });
+
+        document.getElementById('autoNumberToggle').addEventListener('change', (e) => {
+          state.settings.autoNumber = e.target.checked;
+          saveSettings();
+          renderAllOutputs();
+        });
+
+        document.getElementById('showNameBoxToggle').addEventListener('change', (e) => {
+          state.settings.showNameBox = e.target.checked;
+          saveSettings();
+          renderAllOutputs();
+        });
+
+        document.getElementById('showDateScoreToggle').addEventListener('change', (e) => {
+          state.settings.showDateScore = e.target.checked;
+          saveSettings();
+          renderAllOutputs();
+        });
+
+        // テキスト編集
+        document.getElementById('unitNameInput').addEventListener('input', (e) => {
+          state.settings.unitName = e.target.value;
+          saveSettings();
+          renderMiniPreview();
+          renderPreviewSheets();
+        });
+
+        document.getElementById('mainTitleInput').addEventListener('input', (e) => {
+          state.settings.mainTitle = e.target.value;
+          saveSettings();
+          renderMiniPreview();
+          renderPreviewSheets();
+        });
+
+        document.getElementById('footerTextInput').addEventListener('input', (e) => {
+          state.settings.footerText = e.target.value;
+          saveSettings();
+          renderMiniPreview();
+          renderPreviewSheets();
+        });
+
+        // シャッフル（設定画面／プレビュー画面）
+        document.getElementById('shuffleFromSettingsBtn').addEventListener('click', () => {
+          regenerateAllSheets(false);
+          renderAllOutputs();
+          showToast('新しい問題パターンにシャッフルしました');
+        });
+
+        document.getElementById('regenAllBtn').addEventListener('click', () => {
+          regenerateAllSheets(false);
+          renderAllOutputs();
+          showToast(`全 ${state.settings.sheetCount} 枚を再生成しました`);
+        });
+
+        // 個別ページ再抽選（イベント委譲）
+        document.getElementById('previewScroll').addEventListener('click', (e) => {
+          const btn = e.target.closest('.page-reroll-btn');
+          if (!btn) return;
+          const idx = Number(btn.dataset.rerollIdx);
+          if (Number.isNaN(idx) || idx < 0 || idx >= state.sheets.length) return;
+
+          const used = new Set();
+          state.sheets.forEach((sh, i) => {
+            if (i !== idx) [...sh.p1List, ...sh.p2List].forEach(sp => used.add(sp.signature));
+          });
+          state.sheets[idx] = generateSingleSheet(idx, false, used);
+          renderAllOutputs();
+          showToast(`(${idx + 1}) 枚目を再抽選しました（問題・解答を同期更新）`);
+        });
+
+        // プレビュー表示モード切替
+        document.querySelectorAll('.tb-seg-btn[data-viewmode]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.previewMode = btn.dataset.viewmode;
+            if (state.previewMode === 'both') state.settings.includeAnswers = true;
+            if (state.previewMode === 'problem') state.settings.includeAnswers = false;
+            saveSettings();
+            renderAllOutputs();
+          });
+        });
+
+        // ズーム制御
+        document.getElementById('zoomInBtn').addEventListener('click', () => applyPreviewZoom(state.zoom + 0.1));
+        document.getElementById('zoomOutBtn').addEventListener('click', () => applyPreviewZoom(state.zoom - 0.1));
+        document.getElementById('zoomFitBtn').addEventListener('click', fitZoomToWidth);
+
+        // 印刷
+        document.getElementById('printBtn').addEventListener('click', () => {
+          renderPreviewSheets();
+          window.print();
+        });
+
+        // ブラウザメニューや Ctrl+P からの直接印刷時にもシートを最新化
+        window.addEventListener('beforeprint', () => {
+          if (state.sheets.length === 0) regenerateAllSheets(true);
+          renderPreviewSheets();
+        });
+
+        // 初期設定リセットモーダル（confirm不使用）
+        const resetModal = document.getElementById('resetModal');
+        document.getElementById('resetSettingsBtn').addEventListener('click', () => {
+          resetModal.classList.add('open');
+        });
+        document.getElementById('resetCancelBtn').addEventListener('click', () => {
+          resetModal.classList.remove('open');
+        });
+        resetModal.addEventListener('click', (e) => {
+          if (e.target === resetModal) resetModal.classList.remove('open');
+        });
+        document.getElementById('resetConfirmBtn').addEventListener('click', () => {
+          state.settings = { ...DEFAULT_SETTINGS };
+          state.previewMode = 'both';
+          saveSettings();
+          regenerateAllSheets(true);
+          renderAllOutputs();
+          resetModal.classList.remove('open');
+          showToast('設定を初期状態に戻しました');
+        });
+
+        // リサイズ監視（設定画面自動フィット）
+        window.addEventListener('resize', () => {
+          if (state.activeTab === 'settings') {
+            fitSettingsStage();
+          }
+        });
+
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(() => {
+            if (state.activeTab === 'settings') {
+              fitSettingsStage();
+            }
+          });
+          ro.observe(document.getElementById('settingsView'));
+        }
+      }
+
+      /* =================================================================
+         11. 初期化
+         ================================================================= */
+      function init() {
+        regenerateAllSheets(true);
+        bindEvents();
+        renderAllOutputs();
+        fitSettingsStage();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
